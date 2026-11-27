@@ -50,8 +50,7 @@ use activities_auth::{
     auth::UserAuthStrategy,
     domain::{IUserService, admin::IAdminService, api_key::IAPIKeyService},
     infra::http::{
-        ApiKeyAuthState, add_auth_router, api_key_auth_middleware,
-        handlers::admin::admin_routes,
+        ApiKeyAuthState, add_auth_router, api_key_auth_middleware, handlers::admin::admin_routes,
     },
 };
 
@@ -171,12 +170,23 @@ impl<
 
         // The public API is API-key-authenticated, never cookie-authenticated,
         // and has no CORS policy: it is meant for scripts and agents.
-        let public_router = Router::new()
-            .nest("/api/v1", public::routes(state, search_service))
+        let (public_v1_router, openapi_document) = public::routes(state, search_service);
+        let authenticated_public_router = Router::new()
+            .nest("/api/v1", public_v1_router)
             .route_layer(from_fn_with_state(
                 ApiKeyAuthState::new(user_service),
                 api_key_auth_middleware,
-            ))
+            ));
+
+        // The OpenAPI document is public: it must stay outside the API-key
+        // middleware.
+        let openapi_router: Router = Router::new()
+            .route("/api/v1/openapi.json", get(public::openapi::openapi_json))
+            .with_state(Arc::new(openapi_document));
+
+        let public_router = Router::new()
+            .merge(authenticated_public_router)
+            .merge(openapi_router)
             .layer(middleware::from_fn(public::api_v1_no_store))
             .layer(middleware::from_fn(public::api_v1_error_envelope));
 
@@ -510,7 +520,14 @@ mod tests {
     use crate::parser::test_utils::MockFileParser;
     use activities_auth::{
         auth::{UserRegistration, test_utils::DefaultUserExtractor},
-        domain::{AuthMethods, test_utils::MockFullUserService},
+        domain::{
+            AuthMethods, CheckSessionResult,
+            admin::admin_test_utils::MockAdminService,
+            api_key::{
+                APIKeyId, APIPermission, HashedAPIKey, HashedAPIKeyValue, MaskedAPIKeyValue,
+            },
+            test_utils::MockFullUserService,
+        },
     };
     use activities_core::domain::{
         activity::{models::ActivityId, services::test_utils::MockActivityService},
@@ -523,6 +540,79 @@ mod tests {
         UserAuthStrategy::new(AuthMethods::new(email), UserRegistration::Allowed)
     }
 
+    fn user_service(session_valid: bool, api_key: Option<HashedAPIKey>) -> MockFullUserService {
+        let mut service = MockFullUserService::new();
+
+        if let Some(key) = api_key {
+            service
+                .expect_match_value_to_key()
+                .returning(move |_| Ok(key.clone()));
+        }
+
+        service.expect_clone().returning(move || {
+            let mut clone = MockFullUserService::new();
+            if session_valid {
+                clone
+                    .expect_check_session_token()
+                    .returning(|_| Ok(CheckSessionResult::new(UserId::default(), None)));
+            }
+            clone
+        });
+
+        service
+    }
+
+    fn hashed_key(permission: APIPermission) -> HashedAPIKey {
+        HashedAPIKey::new(
+            UserId::default(),
+            APIKeyId::from("key-1"),
+            "test key".to_string(),
+            permission,
+            HashedAPIKeyValue::new("hash".to_string()),
+            MaskedAPIKeyValue::new("act***xyz".to_string()),
+            None,
+            None,
+        )
+    }
+
+    async fn full_app(
+        user_service: MockFullUserService,
+        activity_service: MockActivityService,
+    ) -> TestServer {
+        let config = BaseConfig {
+            server_port: "0".to_string(),
+            allow_origin: "http://localhost".to_string(),
+            activities_data_path: "/tmp".to_string(),
+            static_assets_path: None,
+        };
+        let user_config = UserAuthConfig {
+            email: None,
+            allow_registration: true,
+            admin_bootstrap: None,
+        };
+
+        let mut search_service = MockSearchService::new();
+        search_service
+            .expect_clone()
+            .returning(MockSearchService::new);
+
+        let server = HttpServer::new(
+            activity_service,
+            MockFileParser::test_default(),
+            MockTrainingService::test_default(),
+            user_service,
+            MockAdminService::new(),
+            MockPreferencesService::new(),
+            search_service,
+            config,
+            user_config,
+        )
+        .await
+        .expect("server should build");
+
+        TestServer::new(server.router)
+    }
+
     #[tokio::test]
     async fn health_returns_ok() {
         let app = Router::new().route("/health", get(health));
@@ -531,6 +621,91 @@ mod tests {
         let response = server.get("/health").await;
         response.assert_status(StatusCode::OK);
         assert_eq!(response.json::<serde_json::Value>()["status"], "ok");
+    }
+
+    #[tokio::test]
+    async fn openapi_document_is_public_on_the_full_router() {
+        let server = full_app(user_service(false, None), MockActivityService::new()).await;
+
+        let response = server.get("/api/v1/openapi.json").await;
+
+        response.assert_status_ok();
+        assert_eq!(response.json::<serde_json::Value>()["openapi"], "3.2.0");
+    }
+
+    #[tokio::test]
+    async fn public_api_rejects_session_cookies() {
+        let server = full_app(user_service(false, None), MockActivityService::new()).await;
+
+        let response = server
+            .get("/api/v1/activities")
+            .add_header("cookie", "session_token=valid-session")
+            .await;
+
+        response.assert_status(StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn public_api_accepts_api_keys_without_cors() {
+        let user_service = user_service(false, Some(hashed_key(APIPermission::Read)));
+
+        let mut activity_service = MockActivityService::new();
+        activity_service
+            .expect_list_activities_with_metrics()
+            .times(1)
+            .returning(|_, _, _| Ok(vec![]));
+
+        let server = full_app(user_service, activity_service).await;
+        let response = server
+            .get("/api/v1/activities")
+            .add_header("authorization", "ApiKey-v1 test-token")
+            .add_header("origin", "http://localhost")
+            .await;
+
+        response.assert_status_ok();
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        assert!(
+            response
+                .headers()
+                .get("access-control-allow-origin")
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn browser_api_rejects_api_keys_without_a_session() {
+        let server = full_app(user_service(false, None), MockActivityService::new()).await;
+
+        let response = server
+            .get("/app/api/activities")
+            .add_header("authorization", "ApiKey-v1 test-token")
+            .await;
+
+        response.assert_status(StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn browser_api_applies_cors_for_the_configured_origin() {
+        let user_service = user_service(true, None);
+
+        let mut activity_service = MockActivityService::new();
+        activity_service
+            .expect_list_activities_with_metrics()
+            .times(1)
+            .returning(|_, _, _| Ok(vec![]));
+
+        let server = full_app(user_service, activity_service).await;
+        let response = server
+            .get("/app/api/activities")
+            .add_header("cookie", "session_token=valid-session")
+            .add_header("origin", "http://localhost")
+            .await;
+
+        response.assert_status_ok();
+        assert_eq!(
+            response.headers()["access-control-allow-origin"],
+            "http://localhost"
+        );
     }
 
     #[tokio::test]

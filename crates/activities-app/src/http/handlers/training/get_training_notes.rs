@@ -24,7 +24,7 @@ use activities_core::{
     infra::parser::ParseFile,
 };
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct TrainingNotesQuery {
     start: Option<DateTime<FixedOffset>>,
     end: Option<DateTime<FixedOffset>>,
@@ -43,7 +43,7 @@ impl From<&TrainingNotesQuery> for Option<DateRange> {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct TrainingNoteResponse {
     id: String,
     title: Option<String>,
@@ -70,6 +70,16 @@ impl ApiErrorStatus for GetTrainingNoteError {
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/training/notes",
+    params(TrainingNotesQuery),
+    responses(
+        (status = 200, body = [TrainingNoteResponse]),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_notes<
     AS: IActivityService,
@@ -104,6 +114,16 @@ pub async fn get_training_notes<
 ///
 /// Returns all notes that fall within the date range of the specified training period.
 /// For open-ended periods (no end date), includes today's activities.
+#[utoipa::path(
+    get,
+    path = "/training/periods/{period_id}/notes",
+    params(("period_id" = String, Path, description = "Training period identifier")),
+    responses(
+        (status = 200, body = [TrainingNoteResponse]),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_period_notes<
     AS: IActivityService,

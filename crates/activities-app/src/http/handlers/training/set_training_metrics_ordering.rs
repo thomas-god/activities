@@ -22,6 +22,17 @@ pub struct SetTrainingMetricsOrderingBody {
     metric_ids: Vec<String>,
 }
 
+#[utoipa::path(
+    post,
+    path = "/training/metrics/ordering",
+    request_body = serde_json::Value,
+    responses(
+        (status = 204, description = "Training metric ordering saved"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err(Debug))]
 pub async fn set_training_metrics_ordering<
     AS: IActivityService,

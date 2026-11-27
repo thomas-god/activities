@@ -409,6 +409,61 @@ impl<AR: AdminRepository, C: IClock> IAdminService for AdminService<AR, C> {
     }
 }
 
+#[cfg(any(test, feature = "test-utils"))]
+pub mod admin_test_utils {
+    use mockall::mock;
+
+    use super::*;
+
+    mock! {
+        pub AdminService {}
+
+        impl Clone for AdminService {
+            fn clone(&self) -> Self;
+        }
+
+        impl IAdminService for AdminService {
+            async fn is_admin(&self, user: UserId) -> Result<bool, AdminError>;
+
+            async fn list_users(&self) -> Result<Vec<AdminUser>, AdminError>;
+
+            async fn create_user(
+                &self,
+                actor: &AdminActor,
+                email: EmailAddress,
+                password: Password,
+            ) -> Result<CreateUserOutcome, AdminError>;
+
+            async fn set_user_password(
+                &self,
+                actor: &AdminActor,
+                user: UserId,
+                password: Password,
+            ) -> Result<SetUserPasswordOutcome, AdminError>;
+
+            async fn set_user_email(
+                &self,
+                actor: &AdminActor,
+                user: UserId,
+                email: EmailAddress,
+            ) -> Result<SetUserEmailOutcome, AdminError>;
+
+            async fn set_admin(
+                &self,
+                actor: &AdminActor,
+                user: UserId,
+                is_admin: bool,
+            ) -> Result<SetAdminOutcome, AdminError>;
+
+            async fn revoke_user_sessions(
+                &self,
+                actor: &AdminActor,
+                user: UserId,
+            ) -> Result<u64, AdminError>;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use mockall::mock;

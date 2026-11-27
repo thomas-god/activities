@@ -1,19 +1,22 @@
 //! Public, API-key-authenticated HTTP API mounted at `/api/v1`.
 
-mod error;
+pub mod error;
+pub mod openapi;
 mod query;
 
 pub use error::{api_v1_error_envelope, api_v1_no_store};
 
-use axum::{
-    Router,
-    extract::DefaultBodyLimit,
-    middleware::from_fn,
-    routing::{any, get, patch, post},
+use std::sync::Arc;
+
+use axum::{Router, extract::DefaultBodyLimit, middleware::from_fn, routing::any};
+use utoipa::OpenApi;
+use utoipa_axum::{
+    router::{OpenApiRouter, UtoipaMethodRouterExt},
+    routes,
 };
 
 use self::query::require_query_method;
-
+use super::AppState;
 use crate::{
     domain::{
         activity::ports::IActivityService, preferences::ports::IPreferencesService,
@@ -22,161 +25,13 @@ use crate::{
     parser::ParseFile,
 };
 
-use super::{
-    AppState,
-    handlers::{
-        compute_training_metric_values, copy_training_metric, create_standalone_activity,
-        create_training_metric, create_training_note, create_training_period, delete_activity,
-        delete_hooper_index, delete_training_metric, delete_training_note, delete_training_period,
-        delete_weight_and_nutrition, get_active_training_periods, get_activity,
-        get_all_raw_activities, get_default_activity_metrics, get_hooper_index, get_raw_activity,
-        get_training_metric_templates, get_training_metrics, get_training_metrics_ordering,
-        get_training_note, get_training_notes, get_training_period, get_training_period_metrics,
-        get_training_period_notes, get_training_periods, get_weight_and_nutrition, list_activities,
-        patch_activity, save_hooper_index, save_weight_and_nutrition,
-        set_training_metrics_ordering, update_training_metric, update_training_note,
-        update_training_period, upload_activities, upload_bulk_weight_and_nutrition,
-    },
-    search_routes,
-};
-
-fn activity_routes<AS, PF, TMS, PS>(state: AppState<AS, PF, TMS, PS>) -> Router
-where
-    AS: IActivityService,
-    PF: ParseFile,
-    TMS: ITrainingService,
-    PS: IPreferencesService,
-{
-    Router::new()
-        .route(
-            "/activities",
-            get(list_activities::<AS, PF, TMS, PS>)
-                .post(upload_activities::<AS, PF, TMS, PS>)
-                .route_layer(DefaultBodyLimit::max(1024 * 1024 * 1024)),
-        )
-        .route(
-            "/activities/standalone",
-            post(create_standalone_activity::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/activities/default-metrics",
-            get(get_default_activity_metrics),
-        )
-        .route(
-            "/activities/export",
-            get(get_all_raw_activities::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/activities/{activity_id}",
-            get(get_activity::<AS, PF, TMS, PS>)
-                .patch(patch_activity::<AS, PF, TMS, PS>)
-                .delete(delete_activity::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/activities/{activity_id}/raw",
-            get(get_raw_activity::<AS, PF, TMS, PS>),
-        )
-        .with_state(state)
-}
-
-fn training_routes<AS, PF, TMS, PS>(state: AppState<AS, PF, TMS, PS>) -> Router
-where
-    AS: IActivityService,
-    PF: ParseFile,
-    TMS: ITrainingService,
-    PS: IPreferencesService,
-{
-    Router::new()
-        // Metric definitions and values
-        .route(
-            "/training/metrics",
-            get(get_training_metrics::<AS, PF, TMS, PS>)
-                .post(create_training_metric::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/metrics/templates",
-            get(get_training_metric_templates),
-        )
-        .route(
-            "/training/metrics/ordering",
-            get(get_training_metrics_ordering::<AS, PF, TMS, PS>)
-                .post(set_training_metrics_ordering::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/metrics/values",
-            // TODO: QUERY should be added in axum 0.9 (yet to be released)
-            any(compute_training_metric_values::<AS, PF, TMS, PS>)
-                .layer(from_fn(require_query_method)),
-        )
-        .route(
-            "/training/metrics/{metric_id}",
-            patch(update_training_metric::<AS, PF, TMS, PS>)
-                .delete(delete_training_metric::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/metrics/{metric_id}/copy",
-            post(copy_training_metric::<AS, PF, TMS, PS>),
-        )
-        // Subjective feedback
-        .route(
-            "/training/hooper-index/{date}",
-            get(get_hooper_index::<AS, PF, TMS, PS>)
-                .patch(save_hooper_index::<AS, PF, TMS, PS>)
-                .delete(delete_hooper_index::<AS, PF, TMS, PS>),
-        )
-        // Weight and nutrition
-        .route(
-            "/training/weight-and-nutrition/{date}",
-            get(get_weight_and_nutrition::<AS, PF, TMS, PS>)
-                .patch(save_weight_and_nutrition::<AS, PF, TMS, PS>)
-                .delete(delete_weight_and_nutrition::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/weight-and-nutrition/history",
-            post(upload_bulk_weight_and_nutrition::<AS, PF, TMS, PS>),
-        )
-        // Training periods
-        .route(
-            "/training/periods",
-            get(get_training_periods::<AS, PF, TMS, PS>)
-                .post(create_training_period::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/periods/active",
-            get(get_active_training_periods::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/periods/{period_id}",
-            get(get_training_period::<AS, PF, TMS, PS>)
-                .patch(update_training_period::<AS, PF, TMS, PS>)
-                .delete(delete_training_period::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/periods/{period_id}/notes",
-            get(get_training_period_notes::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/periods/{period_id}/metrics",
-            get(get_training_period_metrics::<AS, PF, TMS, PS>),
-        )
-        // Training notes
-        .route(
-            "/training/notes",
-            get(get_training_notes::<AS, PF, TMS, PS>)
-                .post(create_training_note::<AS, PF, TMS, PS>),
-        )
-        .route(
-            "/training/notes/{note_id}",
-            get(get_training_note::<AS, PF, TMS, PS>)
-                .patch(update_training_note::<AS, PF, TMS, PS>)
-                .delete(delete_training_note::<AS, PF, TMS, PS>),
-        )
-        .with_state(state)
-}
-
-/// Builds the `/api/v1` router. Authentication and response normalization are
-/// applied by the caller, so the routes stay reusable in tests.
-pub fn routes<AS, PF, TMS, PS, SS>(state: AppState<AS, PF, TMS, PS>, search_service: SS) -> Router
+/// Builds the `/api/v1` router and the OpenAPI document collected from the
+/// annotated handlers. Authentication and response normalization are applied by
+/// the caller, so the pair stays reusable in tests.
+pub fn routes<AS, PF, TMS, PS, SS>(
+    state: AppState<AS, PF, TMS, PS>,
+    search_service: SS,
+) -> (Router, utoipa::openapi::OpenApi)
 where
     AS: IActivityService,
     PF: ParseFile,
@@ -184,11 +39,145 @@ where
     PS: IPreferencesService,
     SS: ISearchService,
 {
-    Router::new()
-        .merge(activity_routes(state.clone()))
-        .merge(training_routes(state))
-        .merge(search_routes(search_service))
-        .fallback(error::not_found)
+    let mut api_router: OpenApiRouter<AppState<AS, PF, TMS, PS>> =
+        OpenApiRouter::with_openapi(openapi::ApiDoc::openapi());
+
+    api_router = api_router
+        .routes(routes!(
+            crate::http::handlers::activities::list_activities::list_activities
+        ))
+        .routes(
+            routes!(
+                crate::http::handlers::activities::upload_activity::upload_activities
+            )
+            .layer(DefaultBodyLimit::max(1024 * 1024 * 1024)),
+        )
+        .routes(routes!(
+            crate::http::handlers::activities::create_standalone_activity::create_standalone_activity
+        ))
+        .routes(routes!(
+            crate::http::handlers::activities::get_default_activity_metrics::get_default_activity_metrics
+        ))
+        .routes(routes!(
+            crate::http::handlers::activities::get_raw::get_all_raw_activities
+        ))
+        .routes(routes!(
+            crate::http::handlers::activities::get_activity::get_activity,
+            crate::http::handlers::activities::patch_activity::patch_activity,
+            crate::http::handlers::activities::delete_activity::delete_activity
+        ))
+        .routes(routes!(
+            crate::http::handlers::activities::get_raw::get_raw_activity
+        ))
+        // Training metrics
+        .routes(routes!(
+            crate::http::handlers::training::get_training_metrics::get_training_metrics,
+            crate::http::handlers::training::create_training_metric::create_training_metric
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_training_metric_templates::get_training_metric_templates
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_training_metrics_ordering::get_training_metrics_ordering,
+            crate::http::handlers::training::set_training_metrics_ordering::set_training_metrics_ordering
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::update_training_metric::update_training_metric,
+            crate::http::handlers::training::delete_training_metric::delete_training_metric
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::copy_training_metric::copy_training_metric
+        ))
+        // Feedback, weight and nutrition
+        .routes(routes!(
+            crate::http::handlers::training::get_hooper_index::get_hooper_index,
+            crate::http::handlers::training::save_hooper_index::save_hooper_index,
+            crate::http::handlers::training::delete_hooper_index::delete_hooper_index
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_weight_and_nutrition::get_weight_and_nutrition,
+            crate::http::handlers::training::save_weight_and_nutrition::save_weight_and_nutrition,
+            crate::http::handlers::training::delete_weight_and_nutrition::delete_weight_and_nutrition
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::save_weight_and_nutrition::upload_bulk_weight_and_nutrition
+        ))
+        // Training periods
+        .routes(routes!(
+            crate::http::handlers::training::get_training_periods::get_training_periods,
+            crate::http::handlers::training::create_training_period::create_training_period
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_active_training_periods::get_active_training_periods
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_training_period::get_training_period,
+            crate::http::handlers::training::update_training_period::update_training_period,
+            crate::http::handlers::training::delete_training_period::delete_training_period
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_training_notes::get_training_period_notes
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_training_metrics::get_training_period_metrics
+        ))
+        // Training notes
+        .routes(routes!(
+            crate::http::handlers::training::get_training_notes::get_training_notes,
+            crate::http::handlers::training::create_training_note::create_training_note
+        ))
+        .routes(routes!(
+            crate::http::handlers::training::get_training_note::get_training_note,
+            crate::http::handlers::training::update_training_note::update_training_note,
+            crate::http::handlers::training::delete_training_note::delete_training_note
+        ));
+
+    // TODO: The actual `QUERY` route is registered without OpenAPI collection: the
+    // spec operation is collected separately below from the handler's `post`
+    // annotation.
+    // https://github.com/juhaku/utoipa/issues/1564
+    api_router = api_router.route(
+        "/training/metrics/values",
+        any(
+            crate::http::handlers::training::compute_training_metric_values::compute_training_metric_values::<
+                AS,
+                PF,
+                TMS,
+                PS,
+            >,
+        )
+        .layer(from_fn(require_query_method)),
+    );
+
+    let (mut router, mut openapi): (Router, utoipa::openapi::OpenApi) =
+        api_router.with_state(state).split_for_parts();
+
+    // Search has its own state (`Arc<SS>`), so it gets a separate router whose
+    // paths and schemas are merged into the main document.
+    let search_router: OpenApiRouter<Arc<SS>> = OpenApiRouter::new();
+    let (search_router, search_openapi) = search_router
+        .routes(routes!(crate::http::handlers::search::search))
+        .with_state(Arc::new(search_service))
+        .split_for_parts();
+
+    router = router.merge(search_router);
+    openapi.merge(search_openapi);
+
+    // `utoipa`'s path macro has no `QUERY` method yet, so the values operation
+    // is collected from its `post` annotation and moved to `query`. The actual
+    // Axum route is registered manually with an `any` method router.
+    let values_router: OpenApiRouter<AppState<AS, PF, TMS, PS>> = OpenApiRouter::new();
+    let (_, values_openapi) = values_router
+        .routes(routes!(
+            crate::http::handlers::training::compute_training_metric_values::compute_training_metric_values
+        ))
+        .split_for_parts();
+    openapi.merge(values_openapi);
+    openapi::move_query_operation(&mut openapi);
+
+    router = router.fallback(error::not_found);
+
+    (router, openapi)
 }
 
 #[cfg(test)]
@@ -272,8 +261,9 @@ mod tests {
         keys.expect_match_value_to_key()
             .returning(move |_| Ok(hashed_key(permission)));
 
+        let (v1_router, _) = routes(state, MockSearchService::new());
         let router = Router::new()
-            .nest("/api/v1", routes(state, MockSearchService::new()))
+            .nest("/api/v1", v1_router)
             .route_layer(from_fn_with_state(
                 ApiKeyAuthState::with_rate_limit(keys, 100, Duration::from_secs(60)),
                 api_key_auth_middleware,

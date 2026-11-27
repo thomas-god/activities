@@ -13,11 +13,22 @@ use activities_core::domain::{
     training::ports::ITrainingService,
 };
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct CreateStandaloneActivityResponse {
     id: String,
 }
 
+#[utoipa::path(
+    post,
+    path = "/activities/standalone",
+    request_body = serde_json::Value,
+    responses(
+        (status = 201, body = CreateStandaloneActivityResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 500, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn create_standalone_activity<
     AS: IActivityService,

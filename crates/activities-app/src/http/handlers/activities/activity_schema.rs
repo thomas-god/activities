@@ -20,7 +20,7 @@ use activities_core::domain::{
 // Nutrition
 // =============================================================================
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicNutrition {
     pub bonk_status: String,
     pub details: Option<String>,
@@ -39,7 +39,7 @@ impl From<&ActivityNutrition> for PublicNutrition {
 // Timeseries
 // =============================================================================
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicActivityTimeseries {
     pub time: Vec<usize>,
     pub active_time: Vec<Option<usize>>,
@@ -47,19 +47,19 @@ pub struct PublicActivityTimeseries {
     pub laps: Vec<PublicLap>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicTimeseries {
     pub unit: String,
     pub values: Vec<Option<PublicTimeseriesValue>>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicLap {
     pub start: usize,
     pub end: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(untagged)]
 pub enum PublicTimeseriesValue {
     Int(usize),
@@ -164,7 +164,7 @@ fn extract_and_convert_metrics(metrics: &[Timeseries]) -> HashMap<String, Public
 /// Canonical representation of an activity returned by the API.
 /// All activity statistics (duration, distance, elevation, etc.) are exposed
 /// through the `statistics` map so every endpoint returns the same shape.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicActivity {
     pub id: String,
     pub sport: String,
@@ -205,7 +205,7 @@ impl PublicActivity {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Constructor)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Constructor, utoipa::ToSchema)]
 pub struct PublicMetricValue {
     value: f64,
     unit: String,
@@ -219,7 +219,7 @@ pub struct PublicMetricValue {
 /// Serialises as a flat JSON object (all `PublicActivity` fields at the top level
 /// plus `training_context` and `timeseries` keys), so it can be used anywhere
 /// `PublicActivity` is accepted on the client side.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicActivityWithTimeseries {
     #[serde(flatten)]
     pub activity: PublicActivity,
@@ -251,7 +251,7 @@ impl From<&ActivityWithTrainingContext> for PublicActivityWithTimeseries {
 /// Best rolling-average values of an activity for a fixed set of durations
 /// (5s, 10s, 30s, 1min, 2min, 5min, 10min, 20min, 30min, 1h, 2h, 5h),
 /// e.g. peak power or peak speed.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicDurationCurve {
     pub curve_type: String,
     pub unit: String,
@@ -308,7 +308,7 @@ fn public_curve_values(
 // Public representation of an Activity (without timeseries)
 // =============================================================================
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicBestDurationCurveReference {
     pub kind: String,
     pub label: Option<String>,
@@ -333,7 +333,7 @@ impl From<&ReferenceBestDurationCurve> for PublicBestDurationCurveReference {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default, utoipa::ToSchema)]
 pub struct PublicHooperIndex {
     pub fatigue: Option<u8>,
     pub sleep: Option<u8>,
@@ -357,7 +357,7 @@ impl From<&HooperIndex> for PublicHooperIndex {
 /// Additional training context used to interpret or derive statistics of an
 /// activity (e.g. the athlete weight at the time of the activity, used for
 /// W/kg, or the best duration curves for the available reference windows).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, utoipa::ToSchema)]
 pub struct PublicTrainingContext {
     pub weight: Option<f32>,
     pub best_duration_curves: Vec<PublicBestDurationCurveReference>,

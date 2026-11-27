@@ -11,6 +11,19 @@ use axum::{
 };
 use serde_json::{Value, json};
 
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct ApiErrorResponse {
+    pub error: ApiErrorBody,
+}
+
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct ApiErrorBody {
+    /// Stable, machine-readable error code.
+    pub code: String,
+    /// Human-readable error message.
+    pub message: String,
+}
+
 /// Maximum error body inspected by the envelope middleware. Error responses are
 /// expected to be small; anything larger falls back to a generic message.
 const MAX_ERROR_BODY_SIZE: usize = 64 * 1024;

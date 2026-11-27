@@ -29,6 +29,17 @@ impl ApiErrorStatus for DeleteActivityError {
     }
 }
 
+#[utoipa::path(
+    delete,
+    path = "/activities/{activity_id}",
+    params(("activity_id" = String, Path, description = "Activity identifier")),
+    responses(
+        (status = 200, description = "Activity deleted"),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all)]
 pub async fn delete_activity<
     AS: IActivityService,

@@ -1,9 +1,9 @@
 #![allow(unused_imports)]
 
-mod activities;
+pub(super) mod activities;
 mod preferences;
-mod search;
-mod training;
+pub(super) mod search;
+pub(super) mod training;
 
 pub(super) use activities::{
     create_standalone_activity, delete_activity, get_activity, get_all_raw_activities,
@@ -13,7 +13,7 @@ pub(super) use activities::{
 pub(super) use preferences::{
     delete_preference, get_all_preferences, get_preference, set_preference,
 };
-pub(super) use search::search;
+pub(super) use search::{SearchQuery, SearchResultResponse, search};
 pub(super) use training::{
     compute_training_metric_values, copy_training_metric, create_training_metric,
     create_training_note, create_training_period, delete_hooper_index, delete_training_metric,

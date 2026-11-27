@@ -1,12 +1,12 @@
 pub mod activity_schema;
-mod create_standalone_activity;
-mod delete_activity;
-mod get_activity;
-mod get_default_activity_metrics;
-mod get_raw;
-mod list_activities;
-mod patch_activity;
-mod upload_activity;
+pub(crate) mod create_standalone_activity;
+pub(crate) mod delete_activity;
+pub(crate) mod get_activity;
+pub(crate) mod get_default_activity_metrics;
+pub(crate) mod get_raw;
+pub(crate) mod list_activities;
+pub(crate) mod patch_activity;
+pub(crate) mod upload_activity;
 
 pub use create_standalone_activity::create_standalone_activity;
 pub use delete_activity::delete_activity;

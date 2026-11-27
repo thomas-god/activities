@@ -137,6 +137,21 @@ fn to_response_body_item(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/training/metrics",
+    params(
+        ("scope" = String, Query, description = "global or period"),
+        ("period_id" = Option<String>, Query, description = "Required when scope is period"),
+        ("start" = Option<String>, Query, description = "Range start"),
+        ("end" = Option<String>, Query, description = "Range end")
+    ),
+    responses(
+        (status = 200, body = serde_json::Value),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_metrics<
     AS: IActivityService,
@@ -179,6 +194,17 @@ pub async fn get_training_metrics<
 ///
 /// Returns all computed metrics that fall within the date range of the specified training period.
 /// For open-ended periods (no end date), includes today's activities.
+#[utoipa::path(
+    get,
+    path = "/training/periods/{period_id}/metrics",
+    params(("period_id" = String, Path, description = "Training period identifier")),
+    responses(
+        (status = 200, body = serde_json::Value),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_period_metrics<
     AS: IActivityService,

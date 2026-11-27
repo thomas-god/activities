@@ -18,6 +18,17 @@ use activities_core::{
 
 use super::get_training_notes::TrainingNoteResponse;
 
+#[utoipa::path(
+    get,
+    path = "/training/notes/{note_id}",
+    params(("note_id" = String, Path, description = "Training note identifier")),
+    responses(
+        (status = 200, body = TrainingNoteResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_note<
     AS: IActivityService,

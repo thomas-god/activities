@@ -37,7 +37,7 @@ impl ApiErrorStatus for PatchActivityError {
 
 /// Nutrition part of a patch request. Unlike the top-level fields, `details` is a
 /// plain `Option`: it is either provided (or `null`/absent => no details).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub struct PatchNutrition {
     bonk_status: String,
     details: Option<String>,
@@ -49,17 +49,22 @@ pub struct PatchNutrition {
 /// - a field **absent** from the body leaves the current value untouched,
 /// - a field set to **`null`** clears/removes the current value,
 /// - a field with a **value** sets it.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 pub struct PatchActivityBody {
     #[serde(default)]
+    #[schema(value_type = Option<String>)]
     name: PatchField<String>,
     #[serde(default)]
+    #[schema(value_type = Option<u8>)]
     rpe: PatchField<u8>,
     #[serde(default)]
+    #[schema(value_type = Option<String>)]
     workout_type: PatchField<String>,
     #[serde(default)]
+    #[schema(value_type = Option<PatchNutrition>)]
     nutrition: PatchField<PatchNutrition>,
     #[serde(default)]
+    #[schema(value_type = Option<String>)]
     feedback: PatchField<String>,
 }
 
@@ -140,6 +145,19 @@ impl TryFrom<PatchActivityBody> for ActivityPatch {
 /// Content-Type: application/json
 /// {"nutrition": null, "feedback": null}
 /// ```
+#[utoipa::path(
+    patch,
+    path = "/activities/{activity_id}",
+    params(("activity_id" = String, Path, description = "Activity identifier")),
+    request_body = PatchActivityBody,
+    responses(
+        (status = 200, description = "Activity updated"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all)]
 pub async fn patch_activity<
     AS: IActivityService,

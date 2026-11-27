@@ -70,6 +70,18 @@ impl ApiErrorStatus for CreateTrainingMetricError {
     }
 }
 
+#[utoipa::path(
+    post,
+    path = "/training/metrics",
+    request_body = serde_json::Value,
+    responses(
+        (status = 201, description = "Training metric created"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 422, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err(Debug))]
 pub async fn create_training_metric<
     AS: IActivityService,

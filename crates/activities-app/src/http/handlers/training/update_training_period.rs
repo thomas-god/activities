@@ -38,6 +38,19 @@ pub struct UpdateTrainingPeriodBody {
     end: Option<NaiveDate>,
 }
 
+#[utoipa::path(
+    patch,
+    path = "/training/periods/{period_id}",
+    params(("period_id" = String, Path, description = "Training period identifier")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "Training period updated"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all)]
 pub async fn update_training_period<
     AS: IActivityService,

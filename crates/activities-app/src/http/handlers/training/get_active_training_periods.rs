@@ -29,7 +29,8 @@ pub struct QueryParams {
 #[derive(Debug, Clone, Serialize)]
 pub struct ResponseBody(Vec<ResponseBodyItem>);
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+#[schema(as = ActiveTrainingPeriodItem)]
 pub struct ResponseBodyItem {
     id: String,
     start: NaiveDate,
@@ -52,6 +53,16 @@ impl From<TrainingPeriod> for ResponseBodyItem {
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/training/periods/active",
+    params(("ref_date" = String, Query, description = "Reference date (YYYY-MM-DD)")),
+    responses(
+        (status = 200, body = [ResponseBodyItem]),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_active_training_periods<
     AS: IActivityService,

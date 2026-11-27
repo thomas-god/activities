@@ -28,6 +28,17 @@ impl ApiErrorStatus for DeleteTrainingMetricError {
     }
 }
 
+#[utoipa::path(
+    delete,
+    path = "/training/metrics/{metric_id}",
+    params(("metric_id" = String, Path, description = "Training metric identifier")),
+    responses(
+        (status = 200, description = "Training metric deleted"),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn delete_training_metric<
     AS: IActivityService,

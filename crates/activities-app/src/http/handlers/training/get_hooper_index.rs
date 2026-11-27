@@ -23,6 +23,17 @@ use activities_auth::infra::http::AuthenticatedUser;
 ///
 /// A date without a stored index is reported as an index with every measure unset rather than a
 /// `404`, so callers can always treat the response shape the same way.
+#[utoipa::path(
+    get,
+    path = "/training/hooper-index/{date}",
+    params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
+    responses(
+        (status = 200, body = APIHooperIndex),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_hooper_index<
     AS: IActivityService,

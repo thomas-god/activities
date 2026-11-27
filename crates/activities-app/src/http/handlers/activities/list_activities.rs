@@ -23,7 +23,7 @@ use activities_auth::infra::http::AuthenticatedUser;
 
 use super::activity_schema::PublicActivity;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct Filters {
     limit: Option<usize>,
     start_date: Option<NaiveDate>,
@@ -42,6 +42,16 @@ impl From<Filters> for ListActivitiesFilters {
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/activities",
+    params(Filters),
+    responses(
+        (status = 200, body = [PublicActivity]),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn list_activities<
     AS: IActivityService,

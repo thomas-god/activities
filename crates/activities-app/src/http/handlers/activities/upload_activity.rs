@@ -28,13 +28,13 @@ impl ApiErrorStatus for CreateActivityError {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, utoipa::ToSchema)]
 struct UploadActivitiesResponse {
     created_ids: Vec<String>,
     unprocessable_files: Vec<(String, RejectionReason)>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 enum RejectionReason {
     CannotReadContent,
     CannotProcessFile,
@@ -53,6 +53,17 @@ impl From<CreateActivityError> for RejectionReason {
     }
 }
 
+#[utoipa::path(
+    post,
+    path = "/activities",
+    request_body(content = serde_json::Value, content_type = "multipart/form-data"),
+    responses(
+        (status = 200, body = UploadActivitiesResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 422, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn upload_activities<
     AS: IActivityService,

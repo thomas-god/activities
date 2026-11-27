@@ -536,7 +536,7 @@ impl From<&TrainingMetricSource> for APITrainingMetricSource {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Default)]
+#[derive(Debug, Clone, Serialize, Default, utoipa::ToSchema)]
 pub struct SportsResponse {
     pub categories: Vec<String>,
     pub sports: Vec<String>,
@@ -628,7 +628,7 @@ fn format_activity_source_metric(source: ActivityMetricSource) -> String {
 
 /// Hooper's index values as received from the API. Every measure is optional, and each provided
 /// value must be in the `1..=10` range.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct APIHooperIndex {
     pub fatigue: Option<u8>,
     pub sleep: Option<u8>,
@@ -668,17 +668,22 @@ impl TryFrom<APIHooperIndex> for HooperIndex {
 /// - a field **absent** from the body leaves the current value untouched,
 /// - a field set to **`null`** clears/removes the current value,
 /// - a field with a **value** sets it (and must be in the `1..=10` range).
-#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Deserialize, utoipa::ToSchema)]
 pub struct APIHooperIndexPatch {
     #[serde(default)]
+    #[schema(value_type = Option<u8>)]
     pub fatigue: PatchField<u8>,
     #[serde(default)]
+    #[schema(value_type = Option<u8>)]
     pub sleep: PatchField<u8>,
     #[serde(default)]
+    #[schema(value_type = Option<u8>)]
     pub pain: PatchField<u8>,
     #[serde(default)]
+    #[schema(value_type = Option<u8>)]
     pub stress: PatchField<u8>,
     #[serde(default)]
+    #[schema(value_type = Option<u8>)]
     pub mood: PatchField<u8>,
 }
 
@@ -711,7 +716,7 @@ impl ApiErrorStatus for HooperIndexError {
 }
 
 /// Weight and nutrition values as received from the API. Every measure is optional.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct APIWeightAndNutrition {
     pub weight: Option<f32>,
     pub fat: Option<f32>,
@@ -761,25 +766,34 @@ impl From<APIWeightAndNutrition> for WeightAndNutrition {
 /// - a field **absent** from the body leaves the current value untouched,
 /// - a field set to **`null`** clears/removes the current value,
 /// - a field with a **value** sets it.
-#[derive(Debug, Clone, PartialEq, Default, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Deserialize, utoipa::ToSchema)]
 pub struct APIWeightAndNutritionPatch {
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub weight: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub fat: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub muscle: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub calories: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub lipid: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub carbs: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub protein: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub water: PatchField<f32>,
     #[serde(default)]
+    #[schema(value_type = Option<f32>)]
     pub alcohol: PatchField<f32>,
 }
 

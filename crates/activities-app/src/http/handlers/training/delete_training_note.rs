@@ -25,6 +25,17 @@ impl ApiErrorStatus for DeleteTrainingNoteError {
     }
 }
 
+#[utoipa::path(
+    delete,
+    path = "/training/notes/{note_id}",
+    params(("note_id" = String, Path, description = "Training note identifier")),
+    responses(
+        (status = 204, description = "Training note deleted"),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 422, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn delete_training_note<
     AS: IActivityService,

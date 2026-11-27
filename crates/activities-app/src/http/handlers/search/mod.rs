@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use activities_auth::infra::http::AuthenticatedUser;
 use activities_core::domain::search::ports::{ISearchService, SearchResult};
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct SearchQuery {
     pattern: String,
 }
@@ -23,7 +23,7 @@ pub struct SearchQuery {
 ///   { "kind": "training_note", "id": "note-1" }
 /// ]
 /// ```
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Debug, PartialEq, Serialize, utoipa::ToSchema)]
 #[serde(tag = "kind", content = "id", rename_all = "snake_case")]
 pub enum SearchResultResponse {
     Activity(String),
@@ -39,6 +39,13 @@ impl From<SearchResult> for SearchResultResponse {
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/search",
+    params(SearchQuery),
+    responses((status = 200, body = [SearchResultResponse])),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn search<SS: ISearchService>(
     Extension(user): Extension<AuthenticatedUser>,

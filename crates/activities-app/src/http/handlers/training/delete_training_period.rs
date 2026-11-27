@@ -26,6 +26,17 @@ struct ErrorResponse {
     error: String,
 }
 
+#[utoipa::path(
+    delete,
+    path = "/training/periods/{period_id}",
+    params(("period_id" = String, Path, description = "Training period identifier")),
+    responses(
+        (status = 204, description = "Training period deleted"),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all)]
 pub async fn delete_training_period<
     AS: IActivityService,

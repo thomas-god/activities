@@ -21,6 +21,17 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
+#[utoipa::path(
+    delete,
+    path = "/training/weight-and-nutrition/{date}",
+    params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
+    responses(
+        (status = 204, description = "Weight and nutrition entry deleted"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn delete_weight_and_nutrition<
     AS: IActivityService,

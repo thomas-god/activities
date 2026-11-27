@@ -72,6 +72,17 @@ impl ApiErrorStatus for ComputeTrainingMetricValuesError {
     }
 }
 
+#[utoipa::path(
+    post,
+    path = "/training/metrics/values",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, body = serde_json::Value),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn compute_training_metric_values<
     AS: IActivityService,

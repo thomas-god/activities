@@ -32,7 +32,8 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+#[schema(as = TrainingPeriodDetails)]
 pub struct ResponseBody {
     id: String,
     start: NaiveDate,
@@ -43,6 +44,17 @@ pub struct ResponseBody {
     activities: Vec<PublicActivity>,
 }
 
+#[utoipa::path(
+    get,
+    path = "/training/periods/{period_id}",
+    params(("period_id" = String, Path, description = "Training period identifier")),
+    responses(
+        (status = 200, body = ResponseBody),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_period<
     AS: IActivityService,

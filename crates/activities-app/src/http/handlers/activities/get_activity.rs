@@ -24,12 +24,26 @@ use activities_auth::infra::http::AuthenticatedUser;
 
 use super::activity_schema::PublicActivityWithTimeseries;
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 pub struct GetActivityQuery {
-    // Enrich activity in the context of this training period
+    /// Enrich activity in the context of this training period
     pub period_id: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    path = "/activities/{activity_id}",
+    params(
+        ("activity_id" = String, Path, description = "Activity identifier"),
+        GetActivityQuery
+    ),
+    responses(
+        (status = 200, body = PublicActivityWithTimeseries),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_activity<
     AS: IActivityService,

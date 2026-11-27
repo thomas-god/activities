@@ -261,6 +261,15 @@ static TRAINING_METRIC_TEMPLATES: LazyLock<Vec<TrainingMetricTemplate>> = LazyLo
     templates
 });
 
+#[utoipa::path(
+    get,
+    path = "/training/metrics/templates",
+    responses(
+        (status = 200, body = serde_json::Value),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_training_metric_templates() -> Result<impl IntoResponse, StatusCode> {
     let body = ResponseBody(

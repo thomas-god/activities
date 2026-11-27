@@ -33,7 +33,7 @@ pub struct CreateTrainingPeriodBody {
     note: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct CreateTrainingPeriodResponse {
     id: String,
 }
@@ -55,6 +55,17 @@ impl ApiErrorStatus for CreateTrainingPeriodError {
     }
 }
 
+#[utoipa::path(
+    post,
+    path = "/training/periods",
+    request_body = serde_json::Value,
+    responses(
+        (status = 201, body = CreateTrainingPeriodResponse),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn create_training_period<
     AS: IActivityService,

@@ -32,6 +32,18 @@ pub struct CopyTrainingMetricBody {
     new_name: Option<String>,
 }
 
+#[utoipa::path(
+    post,
+    path = "/training/metrics/{metric_id}/copy",
+    params(("metric_id" = String, Path, description = "Training metric identifier")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 201, description = "Training metric copied"),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 404, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all)]
 pub async fn copy_training_metric<
     AS: IActivityService,

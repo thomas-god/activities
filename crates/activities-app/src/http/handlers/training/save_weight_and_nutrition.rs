@@ -41,6 +41,18 @@ pub struct UpdateWeightAndNutritionBody {
     patch: APIWeightAndNutritionPatch,
 }
 
+#[utoipa::path(
+    patch,
+    path = "/training/weight-and-nutrition/{date}",
+    params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
+    request_body = APIWeightAndNutritionPatch,
+    responses(
+        (status = 204, description = "Weight and nutrition entry saved"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn save_weight_and_nutrition<
     AS: IActivityService,
@@ -86,6 +98,17 @@ struct BulkWeightAndNutritionResponse {
     unprocessable_files: Vec<(String, RejectionReason)>,
 }
 
+#[utoipa::path(
+    post,
+    path = "/training/weight-and-nutrition/history",
+    request_body(content = serde_json::Value, content_type = "multipart/form-data"),
+    responses(
+        (status = 201, description = "Weight and nutrition history imported"),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse),
+        (status = 422, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn upload_bulk_weight_and_nutrition<
     AS: IActivityService,

@@ -33,6 +33,18 @@ pub struct UpdateHooperIndexBody {
     patch: APIHooperIndexPatch,
 }
 
+#[utoipa::path(
+    patch,
+    path = "/training/hooper-index/{date}",
+    params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
+    request_body = APIHooperIndexPatch,
+    responses(
+        (status = 204, description = "Feedback saved"),
+        (status = 400, body = crate::http::public::error::ApiErrorResponse),
+        (status = 401, body = crate::http::public::error::ApiErrorResponse)
+    ),
+    security(("api_key" = []))
+)]
 #[tracing::instrument(skip_all, err)]
 pub async fn save_hooper_index<
     AS: IActivityService,
