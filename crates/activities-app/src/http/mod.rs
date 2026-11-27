@@ -16,7 +16,7 @@ use axum::{
         HeaderValue, Method, StatusCode,
         header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE, COOKIE, SET_COOKIE},
     },
-    middleware::{self, Next},
+    middleware::{self, Next, from_fn_with_state},
     response::Response,
 };
 
@@ -49,7 +49,10 @@ use activities_core::{
 use activities_auth::{
     auth::UserAuthStrategy,
     domain::{IUserService, admin::IAdminService, api_key::IAPIKeyService},
-    infra::http::{add_auth_router, handlers::admin::admin_routes},
+    infra::http::{
+        ApiKeyAuthState, add_auth_router, api_key_auth_middleware,
+        handlers::admin::admin_routes,
+    },
 };
 
 use crate::http::handlers::{
@@ -72,6 +75,7 @@ use handlers::{
 
 mod error_status;
 mod handlers;
+mod public;
 mod shared;
 
 #[derive(Debug, Clone)]
@@ -139,20 +143,49 @@ impl<
             .parse::<HeaderValue>()
             .with_context(|| format!("Not a valid origin {}", config.allow_origin))?;
 
-        let api_routes = core_routes(state.clone()).merge(search_routes(search_service));
-        let mut router = axum::Router::new().nest("/app/api", api_routes);
-
-        router = router.nest(
+        // The browser API is cookie-authenticated and cross-origin only from the
+        // configured client origin.
+        let browser_api_routes =
+            core_routes(state.clone()).merge(search_routes(search_service.clone()));
+        let mut browser_router = Router::new().nest("/app/api", browser_api_routes);
+        browser_router = browser_router.nest(
             "/app/api",
             admin_routes(user_service.clone(), admin_service),
         );
 
-        // Mount /health *after* the auth router: `route_layer` inside
+        let auth_strategy = UserAuthStrategy::from(&user_config);
+        let browser_router = add_auth_router(
+            auth_strategy,
+            browser_router,
+            user_service.clone(),
+            "/app/api",
+        )
+        .layer(
+            CorsLayer::new()
+                .allow_headers([CONTENT_TYPE, COOKIE, SET_COOKIE, CONTENT_DISPOSITION])
+                .expose_headers([CONTENT_DISPOSITION])
+                .allow_origin([origin])
+                .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::PATCH])
+                .allow_credentials(true),
+        );
+
+        // The public API is API-key-authenticated, never cookie-authenticated,
+        // and has no CORS policy: it is meant for scripts and agents.
+        let public_router = Router::new()
+            .nest("/api/v1", public::routes(state, search_service))
+            .route_layer(from_fn_with_state(
+                ApiKeyAuthState::new(user_service),
+                api_key_auth_middleware,
+            ))
+            .layer(middleware::from_fn(public::api_v1_no_store))
+            .layer(middleware::from_fn(public::api_v1_error_envelope));
+
+        // Mount /health *after* the auth routers: `route_layer` inside
         // `add_auth_router` only wraps the routes that already exist when it
         // is called, so mounting afterwards keeps the healthcheck outside the
         // auth middleware.
-        let auth_strategy = UserAuthStrategy::from(&user_config);
-        let mut router = add_auth_router(auth_strategy, router, user_service.clone(), "/app/api")
+        let mut router = browser_router
+            .merge(public_router)
             .route("/health", get(health));
 
         if let Some(static_path) = &config.static_assets_path {
@@ -162,14 +195,6 @@ impl<
         router = router
             .layer(middleware::from_fn(static_cache_control))
             .layer(trace_layer)
-            .layer(
-                CorsLayer::new()
-                    .allow_headers([CONTENT_TYPE, COOKIE, SET_COOKIE, CONTENT_DISPOSITION])
-                    .expose_headers([CONTENT_DISPOSITION])
-                    .allow_origin([origin])
-                    .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::PATCH])
-                    .allow_credentials(true),
-            )
             .layer(compression_layer());
 
         let listener = net::TcpListener::bind(format!("0.0.0.0:{}", config.server_port))
