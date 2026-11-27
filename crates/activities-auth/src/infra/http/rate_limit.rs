@@ -5,6 +5,7 @@ use axum::{
 };
 use std::{
     collections::HashMap,
+    hash::Hash,
     net::IpAddr,
     sync::Arc,
     task::{Context, Poll},
@@ -13,24 +14,35 @@ use std::{
 use tokio::sync::Mutex;
 use tower::{Layer, Service};
 
-/// Rate limit store using a simple [HashMap] for storing, mainly intended for low traffic routes.
-#[derive(Clone, Debug, Default)]
-pub struct RateLimitStore {
-    inner: Arc<Mutex<HashMap<IpAddr, (u32, Instant)>>>,
+/// Rate limit store using a simple [HashMap] keyed by arbitrary identifiers.
+///
+/// Mainly intended for low traffic routes; entries are only pruned when their
+/// key is used again.
+#[derive(Clone, Debug)]
+pub struct KeyedRateLimitStore<K> {
+    inner: Arc<Mutex<HashMap<K, (u32, Instant)>>>,
 }
 
-impl RateLimitStore {
-    pub fn new() -> Self {
+impl<K> Default for KeyedRateLimitStore<K> {
+    fn default() -> Self {
         Self {
             inner: Arc::new(Mutex::new(HashMap::new())),
         }
     }
+}
 
-    pub async fn is_allowed(&self, ip: IpAddr, limit: u32, window: Duration) -> bool {
+impl<K> KeyedRateLimitStore<K> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl<K: Eq + Hash> KeyedRateLimitStore<K> {
+    pub async fn is_allowed(&self, key: K, limit: u32, window: Duration) -> bool {
         let mut map = self.inner.lock().await;
         let now = Instant::now();
 
-        let entry = map.entry(ip).or_insert((0, now));
+        let entry = map.entry(key).or_insert((0, now));
 
         if now.duration_since(entry.1) >= window {
             *entry = (1, now);
@@ -45,6 +57,9 @@ impl RateLimitStore {
         }
     }
 }
+
+/// Convenience alias for the per-IP rate limiter used by the browser API.
+pub type RateLimitStore = KeyedRateLimitStore<IpAddr>;
 
 #[derive(Clone)]
 pub struct IpRateLimitLayer {
@@ -269,6 +284,17 @@ mod tests {
         // Count denied (should be 15 - limit)
         let denied_count = results.iter().filter(|&&r| !r).count();
         assert_eq!(denied_count, 15 - limit as usize);
+    }
+
+    #[tokio::test]
+    async fn test_arbitrary_keys_are_tracked_independently() {
+        let store = KeyedRateLimitStore::<String>::new();
+        let limit = 1;
+        let window = Duration::from_secs(60);
+
+        assert!(store.is_allowed("key-1".to_string(), limit, window).await);
+        assert!(!store.is_allowed("key-1".to_string(), limit, window).await);
+        assert!(store.is_allowed("key-2".to_string(), limit, window).await);
     }
 
     #[tokio::test]

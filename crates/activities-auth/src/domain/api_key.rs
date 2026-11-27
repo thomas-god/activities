@@ -16,6 +16,16 @@ pub enum APIPermission {
     Delete,
 }
 
+impl APIPermission {
+    pub fn allows(&self, required: APIPermission) -> bool {
+        match self {
+            Self::Read => matches!(required, Self::Read),
+            Self::Write => matches!(required, Self::Read | Self::Write),
+            Self::Delete => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct APIKeyId(String);
 
@@ -760,6 +770,27 @@ mod tests {
                 "unexpected active() for expire_at={expire_at:?}, disabled_at={disabled_at:?}"
             );
         }
+    }
+
+    #[test]
+    fn test_read_permission_only_allows_read() {
+        assert!(APIPermission::Read.allows(APIPermission::Read));
+        assert!(!APIPermission::Read.allows(APIPermission::Write));
+        assert!(!APIPermission::Read.allows(APIPermission::Delete));
+    }
+
+    #[test]
+    fn test_write_permission_allows_read_and_write() {
+        assert!(APIPermission::Write.allows(APIPermission::Read));
+        assert!(APIPermission::Write.allows(APIPermission::Write));
+        assert!(!APIPermission::Write.allows(APIPermission::Delete));
+    }
+
+    #[test]
+    fn test_delete_permission_allows_everything() {
+        assert!(APIPermission::Delete.allows(APIPermission::Read));
+        assert!(APIPermission::Delete.allows(APIPermission::Write));
+        assert!(APIPermission::Delete.allows(APIPermission::Delete));
     }
 
     mod service {
