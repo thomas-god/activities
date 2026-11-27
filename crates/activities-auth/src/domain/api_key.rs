@@ -58,6 +58,8 @@ impl From<uuid::Uuid> for APIKeyId {
     }
 }
 
+pub const API_KEY_PREFIX: &str = "act_";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct APIKeyValue(String);
 
@@ -96,7 +98,9 @@ impl APIKeyValue {
         let mut random_bytes = [0u8; 24];
         rng.fill(&mut random_bytes);
 
-        Self(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random_bytes))
+        let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(random_bytes);
+
+        Self(format!("{API_KEY_PREFIX}{encoded}"))
     }
 
     pub fn as_hash(&self) -> HashedAPIKeyValue {
@@ -106,9 +110,18 @@ impl APIKeyValue {
     }
 
     pub fn as_display(&self) -> MaskedAPIKeyValue {
-        let start = self.0[..3].to_string();
-        let end = self.0[self.0.len() - 3..].to_string();
-        MaskedAPIKeyValue::new(format!("{}***{}", start, end))
+        let (prefix, value) = match self.0.strip_prefix(API_KEY_PREFIX) {
+            Some(value) => (API_KEY_PREFIX, value),
+            None => ("", self.0.as_str()),
+        };
+
+        if value.len() < 6 {
+            return MaskedAPIKeyValue::new(format!("{prefix}***"));
+        }
+
+        let start = &value[..3];
+        let end = &value[value.len() - 3..];
+        MaskedAPIKeyValue::new(format!("{prefix}{start}***{end}"))
     }
 
     pub fn as_str(&self) -> &str {
@@ -493,14 +506,19 @@ mod tests {
     fn test_new_value_is_url_safe_base64_without_padding() {
         let value = APIKeyValue::new();
 
-        assert_eq!(value.0.len(), 32);
+        assert!(value.0.starts_with(API_KEY_PREFIX));
+        let encoded = value
+            .0
+            .strip_prefix(API_KEY_PREFIX)
+            .expect("new keys should be prefixed");
+        assert_eq!(encoded.len(), 32);
         assert!(
-            !value.0.contains('=') && !value.0.contains('+') && !value.0.contains('/'),
+            !encoded.contains('=') && !encoded.contains('+') && !encoded.contains('/'),
             "unexpected characters in generated value: {}",
             value.0
         );
         let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(&value.0)
+            .decode(encoded)
             .expect("generated value should be valid base64");
         assert_eq!(decoded.len(), 24);
     }
@@ -577,6 +595,24 @@ mod tests {
         let value = APIKeyValue::from("abcdefghijklmnop");
 
         assert_eq!(value.as_display().0, "abc***nop");
+    }
+
+    #[test]
+    fn test_as_display_keeps_the_prefix_for_prefixed_values() {
+        let value = APIKeyValue::from(format!("{API_KEY_PREFIX}abcdefghijklmnop"));
+
+        assert_eq!(value.as_display().0, "act_abc***nop");
+    }
+
+    #[test]
+    fn test_as_display_handles_short_values() {
+        assert_eq!(APIKeyValue::from("abc").as_display().0, "***");
+        assert_eq!(
+            APIKeyValue::from(format!("{API_KEY_PREFIX}abc"))
+                .as_display()
+                .0,
+            "act_***"
+        );
     }
 
     #[test]
@@ -903,7 +939,8 @@ mod tests {
             assert_eq!(key.user(), &test_user());
             assert_eq!(key.name(), "key-name");
             assert!(matches!(key.permission(), APIPermission::Write));
-            assert_eq!(key.value().0.len(), 32);
+            assert!(key.value().as_str().starts_with(API_KEY_PREFIX));
+            assert_eq!(key.value().0.len(), API_KEY_PREFIX.len() + 32);
 
             assert_eq!(
                 key.expire_at(),
