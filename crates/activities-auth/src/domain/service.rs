@@ -275,7 +275,7 @@ where
             .map(EmailChangeValidationResult::from)
     }
 
-    /// Exposes the authenticated user's own account metadata (`GET /api/account/me`).
+    /// Exposes the authenticated user's own account metadata (`GET /app/api/account/me`).
     #[tracing::instrument(skip_all)]
     async fn get_user_info(&self, user: &UserId) -> UserInfoResult {
         match self.user_repository.get_user_info(user).await {

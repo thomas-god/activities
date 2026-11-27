@@ -3,7 +3,7 @@
 	import { getSportCategory, type SportCategory } from '#lib/sport.js';
 	import { goto, invalidate } from '$app/navigation';
 	import DeleteModal from '#ui/shared/DeleteModal.svelte';
-	import { PUBLIC_APP_URL } from '$app/env/public';
+	import { API_BASE } from '#lib/api/base.js';
 	import TrainingPeriodStatistics from '#ui/training_period/TrainingPeriodStatistics.svelte';
 	import ActivityDetails from '#ui/activity/ActivityDetails.svelte';
 	import {
@@ -115,7 +115,7 @@
 	};
 
 	async function handleDelete(periodId: string) {
-		const response = await fetch(`${PUBLIC_APP_URL}/api/training/period/${periodId}`, {
+		const response = await fetch(`${API_BASE}/training/period/${periodId}`, {
 			method: 'DELETE',
 			credentials: 'include',
 			mode: 'cors'
@@ -142,7 +142,7 @@
 	}
 
 	async function handleUpdateNote(periodId: string, note: string) {
-		const response = await fetch(`${PUBLIC_APP_URL}/api/training/period/${periodId}`, {
+		const response = await fetch(`${API_BASE}/training/period/${periodId}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			mode: 'cors',
@@ -163,7 +163,7 @@
 		if (end) {
 			body.end = end;
 		}
-		const response = await fetch(`${PUBLIC_APP_URL}/api/training/period/${periodId}`, {
+		const response = await fetch(`${API_BASE}/training/period/${periodId}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			mode: 'cors',
@@ -180,7 +180,7 @@
 	}
 
 	async function handleUpdate(periodId: string, name: string) {
-		const response = await fetch(`${PUBLIC_APP_URL}/api/training/period/${periodId}`, {
+		const response = await fetch(`${API_BASE}/training/period/${periodId}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			mode: 'cors',

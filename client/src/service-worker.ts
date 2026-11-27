@@ -37,7 +37,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
 	// Only cache GET requests, and let API calls go straight to the network.
-	if (event.request.method !== 'GET' || new URL(event.request.url).pathname.startsWith('/api/')) {
+	if (
+		event.request.method !== 'GET' ||
+		new URL(event.request.url).pathname.startsWith('/app/api/')
+	) {
 		return;
 	}
 

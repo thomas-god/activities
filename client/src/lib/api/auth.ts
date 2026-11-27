@@ -1,4 +1,4 @@
-import { PUBLIC_APP_URL } from '$app/env/public';
+import { API_BASE } from './base';
 
 export type AuthStrategy = 'NoAuth';
 
@@ -15,7 +15,7 @@ export interface AuthInfo {
 }
 
 /**
- * Body shared by the multi-user `POST /api/login` and `POST /api/register` requests.
+ * Body shared by the multi-user `POST /app/api/login` and `POST /app/api/register` requests.
  *
  * Password-based authentication is always enabled: `password` is required to register. For login
  * it is optional — omitting it (or sending an empty string) falls back to the authentication-link
@@ -27,12 +27,12 @@ export interface UserAuthRequest {
 }
 
 export const fetchAuthInfo = async (): Promise<AuthInfo> => {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/auth_info`, { method: 'GET' });
+	const res = await fetch(`${API_BASE}/auth_info`, { method: 'GET' });
 	return (await res.json()) as AuthInfo;
 };
 
 export const logout = async (): Promise<void> => {
-	await fetch(`${PUBLIC_APP_URL}/api/logout`, {
+	await fetch(`${API_BASE}/logout`, {
 		method: 'POST',
 		credentials: 'include',
 		mode: 'cors'
@@ -55,7 +55,7 @@ export class UserInfoError extends Error {
 }
 
 export const fetchUserInfo = async (): Promise<UserInfo> => {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/account/me`, {
+	const res = await fetch(`${API_BASE}/account/me`, {
 		credentials: 'include',
 		mode: 'cors'
 	});
@@ -66,7 +66,7 @@ export const fetchUserInfo = async (): Promise<UserInfo> => {
 };
 
 const postJson = (path: string, body: object): Promise<Response> =>
-	fetch(`${PUBLIC_APP_URL}${path}`, {
+	fetch(`${API_BASE}${path}`, {
 		method: 'POST',
 		credentials: 'include',
 		mode: 'cors',
@@ -86,7 +86,7 @@ const postJson = (path: string, body: object): Promise<Response> =>
  * by another account, so the response never leaks account existence.
  */
 export const requestEmailChange = (newEmail: string): Promise<Response> =>
-	postJson('/api/account/email', { new_email: newEmail });
+	postJson('/account/email', { new_email: newEmail });
 
 /**
  * Validates an email change verification link. Unauthenticated on purpose: the link may be
@@ -98,7 +98,7 @@ export const requestEmailChange = (newEmail: string): Promise<Response> =>
  * expired token), `503 Service Unavailable`.
  */
 export const validateEmailChange = (token: string): Promise<Response> =>
-	postJson('/api/email/change/validate', { token });
+	postJson('/email/change/validate', { token });
 
 /**
  * Requests a fresh verification link for the authenticated user's current email. Following the
@@ -109,29 +109,29 @@ export const validateEmailChange = (token: string): Promise<Response> =>
  * Unavailable`.
  */
 export const requestEmailVerification = (): Promise<Response> =>
-	postJson('/api/account/email/verify', {});
+	postJson('/account/email/verify', {});
 
 /** Revokes every session of the authenticated user except the current one. */
 export const revokeOtherSessions = (): Promise<Response> =>
-	postJson('/api/account/sessions/revoke-others', {});
+	postJson('/account/sessions/revoke-others', {});
 
 /**
  * Revokes every session of the authenticated user, including the current one: the server also
  * clears the session cookie, so the caller is signed out everywhere.
  */
 export const revokeAllSessions = (): Promise<Response> =>
-	postJson('/api/account/sessions/revoke-all', {});
+	postJson('/account/sessions/revoke-all', {});
 
 /** Registers the first password for the authenticated user. `409 Conflict` if one is already set. */
 export const registerPassword = (newPassword: string): Promise<Response> =>
-	postJson('/api/password', { new_password: newPassword });
+	postJson('/password', { new_password: newPassword });
 
 /**
  * Replaces the user's password, requiring the current one. `401 Unauthorized` covers both an
  * unknown account and a wrong current password (indistinguishable on purpose).
  */
 export const changePassword = (currentPassword: string, newPassword: string): Promise<Response> =>
-	postJson('/api/password/change', {
+	postJson('/password/change', {
 		current_password: currentPassword,
 		new_password: newPassword
 	});

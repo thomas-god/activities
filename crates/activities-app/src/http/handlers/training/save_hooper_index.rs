@@ -23,7 +23,7 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
-/// Body of the `PATCH /api/training/hooper-index/{date}` request.
+/// Body of the `PATCH /app/api/training/hooper-index/{date}` request.
 ///
 /// Fields are optional and follow the patch semantics described on [`APIHooperIndexPatch`]:
 /// omitted fields are left untouched, `null` clears them and a value in `1..=10` sets them.

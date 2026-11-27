@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
 	import SportFilter from '#ui/shared/SportFilter.svelte';
-	import { PUBLIC_APP_URL } from '$app/env/public';
+	import { API_BASE } from '#lib/api/base.js';
 	import { type Sport, type SportCategory } from '#lib/sport.js';
 	import DateRange from '#ui/shared/DateRange.svelte';
 	import { unwrapOr, some, none, type Option } from '#lib/Options.js';
@@ -55,7 +55,7 @@
 
 	const createPeriodCallback = async (payload: object): Promise<void> => {
 		const body = JSON.stringify(payload);
-		const res = await fetch(`${PUBLIC_APP_URL}/api/training/period`, {
+		const res = await fetch(`${API_BASE}/training/period`, {
 			body,
 			method: 'POST',
 			credentials: 'include',

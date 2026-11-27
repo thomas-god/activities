@@ -30,7 +30,7 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
-/// Body of the `PATCH /api/training/weight-and-nutrition/{date}` request.
+/// Body of the `PATCH /app/api/training/weight-and-nutrition/{date}` request.
 ///
 /// Fields are optional and follow the patch semantics described on
 /// [`APIWeightAndNutritionPatch`]: omitted fields are left untouched, `null` clears them and a

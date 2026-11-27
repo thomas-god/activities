@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { PUBLIC_APP_URL } from '$app/env/public';
+import { API_BASE } from './base';
 import { goto } from '$app/navigation';
 import { SportCategories, sports } from '#lib/sport.js';
 import { WORKOUT_TYPE_VALUES } from '#lib/workout-type.js';
@@ -144,7 +144,7 @@ export async function fetchActivities(
 		params.set('limit', limit.toString());
 	}
 
-	const url = `${PUBLIC_APP_URL}/api/activities?${params.toString()}`;
+	const url = `${API_BASE}/activities?${params.toString()}`;
 	const res = await fetch(url, {
 		method: 'GET',
 		mode: 'cors',
@@ -180,14 +180,11 @@ export async function fetchActivityDetails(
 	}
 	const query = params.size > 0 ? `?${params.toString()}` : '';
 
-	const res = await fetch(
-		`${PUBLIC_APP_URL}/api/activity/${encodeURIComponent(activityId)}${query}`,
-		{
-			method: 'GET',
-			credentials: 'include',
-			mode: 'cors'
-		}
-	);
+	const res = await fetch(`${API_BASE}/activity/${encodeURIComponent(activityId)}${query}`, {
+		method: 'GET',
+		credentials: 'include',
+		mode: 'cors'
+	});
 
 	if (res.status === 401) {
 		goto(resolve('login'));
@@ -231,7 +228,7 @@ export type PostActivitiesResponse =
 
 export async function postActivities(body: FormData): Promise<PostActivitiesResponse> {
 	try {
-		const response = await fetch(`${PUBLIC_APP_URL}/api/activity`, {
+		const response = await fetch(`${API_BASE}/activity`, {
 			method: 'POST',
 			credentials: 'include',
 			mode: 'cors',
@@ -264,7 +261,7 @@ export async function postActivities(body: FormData): Promise<PostActivitiesResp
  * @returns Promise that resolves when download is complete or rejects on error
  */
 export async function downloadAllActivities(): Promise<void> {
-	const response = await fetch(`${PUBLIC_APP_URL}/api/activities/download`, {
+	const response = await fetch(`${API_BASE}/activities/download`, {
 		method: 'GET',
 		credentials: 'include',
 		mode: 'cors'
@@ -318,7 +315,7 @@ export async function postStandaloneActivity(
 	payload: StandaloneActivityPayload
 ): Promise<PostStandaloneActivityResponse> {
 	try {
-		const response = await fetch(`${PUBLIC_APP_URL}/api/activity/standalone`, {
+		const response = await fetch(`${API_BASE}/activity/standalone`, {
 			method: 'POST',
 			credentials: 'include',
 			mode: 'cors',
@@ -348,7 +345,7 @@ export async function postStandaloneActivity(
 export async function fetchActivityDefaultMetrics(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 ): Promise<string[]> {
-	const response = await fetch(`${PUBLIC_APP_URL}/api/activity/default_metrics`, {
+	const response = await fetch(`${API_BASE}/activity/default_metrics`, {
 		method: 'GET',
 		credentials: 'include',
 		mode: 'cors',

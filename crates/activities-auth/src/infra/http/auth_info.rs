@@ -7,7 +7,7 @@ use crate::{
     infra::http::handlers::multi_user_login_routes,
 };
 
-/// Public information about the configured authentication strategy, exposed at `/api/auth_info`.
+/// Public information about the configured authentication strategy, exposed at `/app/api/auth_info`.
 #[derive(Debug, Clone, Serialize)]
 pub struct AuthInfoResponse {
     registration_open: bool,
@@ -34,6 +34,7 @@ pub fn add_auth_router<S, US: IUserService + IAPIKeyService>(
     strategy: UserAuthStrategy,
     base_router: Router<S>,
     user_service: US,
+    api_prefix: &str,
 ) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -41,8 +42,12 @@ where
     let registration_open = bool::from(strategy.registration());
     let auth_methods = AuthInfoMethods::from(strategy.auth_methods());
 
-    let router =
-        multi_user_login_routes(base_router, user_service, strategy.registration().clone());
+    let router = multi_user_login_routes(
+        base_router,
+        user_service,
+        strategy.registration().clone(),
+        api_prefix,
+    );
 
     let info_router = Router::new()
         .route("/auth_info", get(auth_info))
@@ -50,7 +55,7 @@ where
             registration_open,
             auth_methods,
         });
-    router.nest("/api", info_router)
+    router.nest(api_prefix, info_router)
 }
 
 pub async fn auth_info(State(state): State<AuthInfoResponse>) -> impl IntoResponse {
@@ -80,7 +85,12 @@ mod tests {
         // `add_auth_router` adds a `route_layer`, which panics if the base router has no route
         // yet; give it one so the middleware has something to wrap.
         let base_router = Router::new().route("/", get(|| async { StatusCode::OK }));
-        TestServer::new(add_auth_router(config, base_router, user_service))
+        TestServer::new(add_auth_router(
+            config,
+            base_router,
+            user_service,
+            "/app/api",
+        ))
     }
 
     #[tokio::test]
@@ -90,7 +100,7 @@ mod tests {
             MockFullUserService::new(),
         );
 
-        let response = server.get("/api/auth_info").await;
+        let response = server.get("/app/api/auth_info").await;
         response.assert_status(StatusCode::OK);
         let body: serde_json::Value = response.json();
         assert_eq!(body["registration_open"], false);
@@ -102,7 +112,7 @@ mod tests {
     async fn test_email_and_password_mode_reports_both_methods() {
         let server = build_server(multi_user_strategy(true, true), MockFullUserService::new());
 
-        let response = server.get("/api/auth_info").await;
+        let response = server.get("/app/api/auth_info").await;
         response.assert_status(StatusCode::OK);
         let body: serde_json::Value = response.json();
         assert_eq!(body["registration_open"], true);

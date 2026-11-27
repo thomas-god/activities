@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { PUBLIC_APP_URL } from '$app/env/public';
+import { API_BASE } from './base';
 import { goto } from '$app/navigation';
 import { none, some, type Option } from '#lib/Options.js';
 import { resolve } from '$app/paths';
@@ -49,7 +49,7 @@ export type PreferencesList = z.infer<typeof PreferencesListSchema>;
 export async function fetchAllPreferences(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 ): Promise<PreferencesList> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/preferences`, {
+	const res = await fetch(`${API_BASE}/preferences`, {
 		method: 'GET',
 		mode: 'cors',
 		credentials: 'include'
@@ -94,7 +94,7 @@ export async function fetchPreference(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	key: PreferencePayload['key']
 ): Promise<Option<PreferencePayload>> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/preferences/${key}`, {
+	const res = await fetch(`${API_BASE}/preferences/${key}`, {
 		method: 'GET',
 		mode: 'cors',
 		credentials: 'include'
@@ -126,7 +126,7 @@ export async function setPreference(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	preference: PreferencePayload
 ): Promise<boolean> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/preferences`, {
+	const res = await fetch(`${API_BASE}/preferences`, {
 		method: 'POST',
 		mode: 'cors',
 		credentials: 'include',
@@ -154,7 +154,7 @@ export async function deletePreference(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	key: string
 ): Promise<boolean> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/preferences/${key}`, {
+	const res = await fetch(`${API_BASE}/preferences/${key}`, {
 		method: 'DELETE',
 		mode: 'cors',
 		credentials: 'include'

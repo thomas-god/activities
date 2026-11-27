@@ -1,4 +1,4 @@
-import { PUBLIC_APP_URL } from '$app/env/public';
+import { API_BASE } from './base';
 
 export interface MetricsOrderingScope {
 	type: 'global' | 'trainingPeriod';
@@ -15,14 +15,11 @@ export async function getMetricsOrdering(scope: MetricsOrderingScope): Promise<s
 			params.append('trainingPeriodId', scope.trainingPeriodId);
 		}
 
-		const response = await fetch(
-			`${PUBLIC_APP_URL}/api/training/metrics/ordering?${params.toString()}`,
-			{
-				method: 'GET',
-				credentials: 'include',
-				mode: 'cors'
-			}
-		);
+		const response = await fetch(`${API_BASE}/training/metrics/ordering?${params.toString()}`, {
+			method: 'GET',
+			credentials: 'include',
+			mode: 'cors'
+		});
 
 		if (response.ok) {
 			const result: MetricsOrderingResponse = await response.json();
@@ -51,7 +48,7 @@ export async function setMetricsOrdering(
 					: undefined
 		};
 
-		const response = await fetch(`${PUBLIC_APP_URL}/api/training/metrics/ordering`, {
+		const response = await fetch(`${API_BASE}/training/metrics/ordering`, {
 			method: 'POST',
 			credentials: 'include',
 			mode: 'cors',

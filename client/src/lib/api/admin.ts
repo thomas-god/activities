@@ -1,6 +1,6 @@
-import { PUBLIC_APP_URL } from '$app/env/public';
+import { API_BASE } from './base';
 
-/** A user as returned by the admin user-management API (`GET /api/admin/users`). */
+/** A user as returned by the admin user-management API (`GET /app/api/admin/users`). */
 export interface AdminUser {
 	user_id: string;
 	email: string | null;
@@ -19,7 +19,7 @@ export class AdminApiError extends Error {
 }
 
 const adminFetch = (path: string, init: RequestInit): Promise<Response> =>
-	fetch(`${PUBLIC_APP_URL}${path}`, { credentials: 'include', mode: 'cors', ...init });
+	fetch(`${API_BASE}${path}`, { credentials: 'include', mode: 'cors', ...init });
 
 const postJson = (path: string, body: object): Promise<Response> =>
 	adminFetch(path, {
@@ -30,7 +30,7 @@ const postJson = (path: string, body: object): Promise<Response> =>
 
 /** Lists every user. Throws {@link AdminApiError} with the status on failure (`401`, `403`, …). */
 export const listUsers = async (): Promise<AdminUser[]> => {
-	const res = await adminFetch('/api/admin/users', { method: 'GET' });
+	const res = await adminFetch('/admin/users', { method: 'GET' });
 	if (!res.ok) {
 		throw new AdminApiError(res.status);
 	}
@@ -39,20 +39,20 @@ export const listUsers = async (): Promise<AdminUser[]> => {
 
 /** Creates a user even when registration is closed. `409` when the email is already used. */
 export const createUser = (email: string, password: string): Promise<Response> =>
-	postJson('/api/admin/users', { email, password });
+	postJson('/admin/users', { email, password });
 
 /** Sets or resets a user's password without the current one. `404` when the user is unknown. */
 export const setUserPassword = (userId: string, password: string): Promise<Response> =>
-	postJson(`/api/admin/users/${encodeURIComponent(userId)}/password`, { password });
+	postJson(`/admin/users/${encodeURIComponent(userId)}/password`, { password });
 
 /** Sets or resets a user's email. `404` when the user is unknown, `409` when already taken. */
 export const setUserEmail = (userId: string, email: string): Promise<Response> =>
-	postJson(`/api/admin/users/${encodeURIComponent(userId)}/email`, { email });
+	postJson(`/admin/users/${encodeURIComponent(userId)}/email`, { email });
 
 /** Grants or revokes the admin flag. `409` when it would remove the last admin. */
 export const setAdmin = (userId: string, isAdmin: boolean): Promise<Response> =>
-	postJson(`/api/admin/users/${encodeURIComponent(userId)}/admin`, { is_admin: isAdmin });
+	postJson(`/admin/users/${encodeURIComponent(userId)}/admin`, { is_admin: isAdmin });
 
 /** Revokes every session of the user, returning how many were removed. */
 export const revokeUserSessions = (userId: string): Promise<Response> =>
-	postJson(`/api/admin/users/${encodeURIComponent(userId)}/sessions/revoke`, {});
+	postJson(`/admin/users/${encodeURIComponent(userId)}/sessions/revoke`, {});

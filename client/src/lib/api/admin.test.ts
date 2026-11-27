@@ -26,7 +26,7 @@ describe('admin api', () => {
 
 		await expect(listUsers()).resolves.toEqual([]);
 		expect(fetchMock).toHaveBeenCalledWith(
-			expect.stringContaining('/api/admin/users'),
+			expect.stringContaining('/app/api/admin/users'),
 			expect.objectContaining({ method: 'GET' })
 		);
 	});
@@ -45,7 +45,7 @@ describe('admin api', () => {
 		await createUser('new@mail.test', 's3cret');
 
 		expect(fetchMock).toHaveBeenCalledWith(
-			expect.stringContaining('/api/admin/users'),
+			expect.stringContaining('/app/api/admin/users'),
 			expect.objectContaining({
 				method: 'POST',
 				body: JSON.stringify({ email: 'new@mail.test', password: 's3cret' })
@@ -62,8 +62,8 @@ describe('admin api', () => {
 		await revokeUserSessions('u1');
 
 		const paths = fetchMock.mock.calls.map(([url]) => url as string);
-		expect(paths[0]).toContain('/api/admin/users/u1/password');
-		expect(paths[1]).toContain('/api/admin/users/u1/admin');
-		expect(paths[2]).toContain('/api/admin/users/u1/sessions/revoke');
+		expect(paths[0]).toContain('/app/api/admin/users/u1/password');
+		expect(paths[1]).toContain('/app/api/admin/users/u1/admin');
+		expect(paths[2]).toContain('/app/api/admin/users/u1/sessions/revoke');
 	});
 });

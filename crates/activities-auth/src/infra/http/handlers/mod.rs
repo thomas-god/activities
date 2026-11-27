@@ -71,6 +71,7 @@ pub fn multi_user_login_routes<US: IUserService + IAPIKeyService, S>(
     mut base_router: Router<S>,
     user_service: US,
     registration_mode: UserRegistration,
+    api_prefix: &str,
 ) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -148,7 +149,7 @@ where
         .merge(api_key_router)
         .with_state(auth_state);
 
-    base_router.nest("/api", router)
+    base_router.nest(api_prefix, router)
 }
 
 #[cfg(test)]
@@ -167,8 +168,7 @@ mod tests {
 
     use crate::domain::{
         AuthLinkValidationResult, GenerateSessionTokenResult, SessionToken, UserLoginResult,
-        UserRegistrationResult,
-        test_utils::{MockFullUserService},
+        UserRegistrationResult, test_utils::MockFullUserService,
     };
 
     use super::*;
@@ -193,6 +193,7 @@ mod tests {
                 Router::new().route("/", get(protected_route)),
                 user_service,
                 registration_mode,
+                "/app/api",
             );
 
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -244,7 +245,7 @@ mod tests {
 
         let response = app
             .post_json(
-                "/api/register",
+                "/app/api/register",
                 serde_json::json!({"email": "test@mail.test"}),
             )
             .send()
@@ -266,7 +267,7 @@ mod tests {
         for i in 0..5 {
             let response = app
                 .post_json(
-                    "/api/register",
+                    "/app/api/register",
                     serde_json::json!({"email": "test@mail.test"}),
                 )
                 .send()
@@ -281,7 +282,7 @@ mod tests {
 
         let response = app
             .post_json(
-                "/api/register",
+                "/app/api/register",
                 serde_json::json!({"email": "test@mail.test"}),
             )
             .send()
@@ -304,7 +305,7 @@ mod tests {
 
         for _ in 0..5 {
             app.post_json(
-                "/api/register",
+                "/app/api/register",
                 serde_json::json!({"email": "test@mail.test"}),
             )
             .send()
@@ -313,7 +314,10 @@ mod tests {
         }
 
         let response = app
-            .post_json("/api/login", serde_json::json!({"email": "test@mail.test"}))
+            .post_json(
+                "/app/api/login",
+                serde_json::json!({"email": "test@mail.test"}),
+            )
             .send()
             .await
             .expect("Should succeed");
@@ -335,7 +339,7 @@ mod tests {
         // Exhaust the mail-sending endpoints' bucket...
         for _ in 0..5 {
             app.post_json(
-                "/api/register",
+                "/app/api/register",
                 serde_json::json!({"email": "test@mail.test"}),
             )
             .send()
@@ -346,7 +350,7 @@ mod tests {
         // ...validate is unaffected since it uses a separate bucket.
         let response = app
             .post_json(
-                "/api/login/validate",
+                "/app/api/login/validate",
                 serde_json::json!({"token": "some-token"}),
             )
             .send()
@@ -367,7 +371,7 @@ mod tests {
         for i in 0..30 {
             let response = app
                 .post_json(
-                    "/api/login/validate",
+                    "/app/api/login/validate",
                     serde_json::json!({"token": "some-token"}),
                 )
                 .send()
@@ -382,7 +386,7 @@ mod tests {
 
         let response = app
             .post_json(
-                "/api/login/validate",
+                "/app/api/login/validate",
                 serde_json::json!({"token": "some-token"}),
             )
             .send()
@@ -404,7 +408,7 @@ mod tests {
 
         let response = app
             .post_json(
-                "/api/login",
+                "/app/api/login",
                 serde_json::json!({"email": "test@mail.test", "password": "secret"}),
             )
             .send()
@@ -434,7 +438,7 @@ mod tests {
 
         let response = app
             .post_json(
-                "/api/login",
+                "/app/api/login",
                 serde_json::json!({"email": "test@mail.test", "password": "secret"}),
             )
             .header("X-Forwarded-Proto", "https")

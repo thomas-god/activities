@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DeleteModal from '#ui/shared/DeleteModal.svelte';
-	import { PUBLIC_APP_URL } from '$app/env/public';
+	import { API_BASE } from '#lib/api/base.js';
 	import { goto } from '$app/navigation';
 	import TrainingMetricFormUpdate from '../TrainingMetricFormUpdate.svelte';
 	import type { TrainingMetric } from '#lib/api/index.js';
@@ -25,7 +25,7 @@
 	let showEditForm = $state(false);
 
 	const deleteMetricCallback = async (): Promise<void> => {
-		const res = await fetch(`${PUBLIC_APP_URL}/api/training/metric/${metric.id}`, {
+		const res = await fetch(`${API_BASE}/training/metric/${metric.id}`, {
 			method: 'DELETE',
 			credentials: 'include',
 			mode: 'cors'

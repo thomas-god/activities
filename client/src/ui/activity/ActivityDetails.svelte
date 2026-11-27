@@ -1,6 +1,6 @@
 <script lang="ts">
 	import TimeseriesChart from '#ui/activity/internal/TimeseriesChart.svelte';
-	import { PUBLIC_APP_URL } from '$app/env/public';
+	import { API_BASE } from '#lib/api/base.js';
 	import { goto } from '$app/navigation';
 	import EditableRpe from '#ui/activity/internal/EditableRpe.svelte';
 	import EditableWorkoutType from '#ui/activity/internal/EditableWorkoutType.svelte';
@@ -188,7 +188,7 @@
 	});
 
 	const onDownloadCallback = async (): Promise<void> => {
-		const response = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity?.id}/download`, {
+		const response = await fetch(`${API_BASE}/activity/${activity?.id}/download`, {
 			method: 'GET',
 			mode: 'cors',
 			credentials: 'include'
@@ -215,7 +215,7 @@
 	};
 
 	const deleteActivityCallback = async (): Promise<void> => {
-		const res = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity?.id}`, {
+		const res = await fetch(`${API_BASE}/activity/${activity?.id}`, {
 			method: 'DELETE',
 			mode: 'cors',
 			credentials: 'include'
@@ -238,7 +238,7 @@
 	};
 
 	const updateActivityNameCallback = async (newName: string) => {
-		const res = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity.id}`, {
+		const res = await fetch(`${API_BASE}/activity/${activity.id}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			body: JSON.stringify({ name: newName }),
@@ -258,7 +258,7 @@
 
 	const updateActivityRpeCallback = async (newRpe: number | null) => {
 		const rpeParam = newRpe === null ? 0 : newRpe;
-		const res = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity?.id}`, {
+		const res = await fetch(`${API_BASE}/activity/${activity?.id}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			body: JSON.stringify({ rpe: rpeParam }),
@@ -278,7 +278,7 @@
 
 	const updateActivityWorkoutTypeCallback = async (newWorkoutType: WorkoutType | null) => {
 		const workoutTypeParam = newWorkoutType === null ? '' : newWorkoutType;
-		const res = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity?.id}`, {
+		const res = await fetch(`${API_BASE}/activity/${activity?.id}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			body: JSON.stringify({ workout_type: workoutTypeParam }),
@@ -297,7 +297,7 @@
 	};
 
 	const updateActivityNutritionCallback = async (newNutrition: Nutrition | null) => {
-		const res = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity?.id}`, {
+		const res = await fetch(`${API_BASE}/activity/${activity?.id}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			body: JSON.stringify({ nutrition: newNutrition }),
@@ -318,7 +318,7 @@
 	const updateActivityFeedbackCallback = async (newFeedback: string | null) => {
 		const body = { feedback: newFeedback };
 
-		const res = await fetch(`${PUBLIC_APP_URL}/api/activity/${activity?.id}`, {
+		const res = await fetch(`${API_BASE}/activity/${activity?.id}`, {
 			method: 'PATCH',
 			credentials: 'include',
 			headers: {

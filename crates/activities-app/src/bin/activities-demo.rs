@@ -230,13 +230,13 @@ impl<AS: IActivityService, PF: ParseFile, TMS: ITrainingService, PS: IPreference
             .with_context(|| format!("Not a valid origin {}", config.allow_origin))?;
 
         let api_routes = core_routes(state.clone()).merge(search_routes(search_service));
-        let mut router = axum::Router::new().nest("/api", api_routes);
+        let mut router = axum::Router::new().nest("/app/api", api_routes);
 
         let info_router = Router::new()
             .route("/auth_info", get(auth_info))
             .with_state(DemoAuthInfoResponse::new("NoAuth".to_string()));
 
-        router = router.nest("/api", info_router);
+        router = router.nest("/app/api", info_router);
 
         let mut router = router.route("/health", get(health));
 
@@ -284,7 +284,7 @@ impl<AS: IActivityService, PF: ParseFile, TMS: ITrainingService, PS: IPreference
         Ok(())
     }
 }
-/// Public information about the configured authentication strategy, exposed at `/api/auth_info`.
+/// Public information about the configured authentication strategy, exposed at `/app/api/auth_info`.
 #[derive(Debug, Clone, Serialize, Constructor)]
 pub struct DemoAuthInfoResponse {
     strategy: String,

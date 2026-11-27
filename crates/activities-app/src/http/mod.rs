@@ -140,16 +140,19 @@ impl<
             .with_context(|| format!("Not a valid origin {}", config.allow_origin))?;
 
         let api_routes = core_routes(state.clone()).merge(search_routes(search_service));
-        let mut router = axum::Router::new().nest("/api", api_routes);
+        let mut router = axum::Router::new().nest("/app/api", api_routes);
 
-        router = router.nest("/api", admin_routes(user_service.clone(), admin_service));
+        router = router.nest(
+            "/app/api",
+            admin_routes(user_service.clone(), admin_service),
+        );
 
         // Mount /health *after* the auth router: `route_layer` inside
         // `add_auth_router` only wraps the routes that already exist when it
         // is called, so mounting afterwards keeps the healthcheck outside the
         // auth middleware.
         let auth_strategy = UserAuthStrategy::from(&user_config);
-        let mut router = add_auth_router(auth_strategy, router, user_service.clone())
+        let mut router = add_auth_router(auth_strategy, router, user_service.clone(), "/app/api")
             .route("/health", get(health));
 
         if let Some(static_path) = &config.static_assets_path {
@@ -200,7 +203,7 @@ impl<
 
 /// Dedicated health-check endpoint, used by the Docker `HEALTHCHECK`.
 ///
-/// Mounted at the router root (not under `/api`) and *after* the auth router is
+/// Mounted at the router root (outside `/app/api`) and *after* the auth router is
 /// applied, so it stays unauthenticated and reachable by infrastructure
 /// probes.
 pub async fn health() -> impl IntoResponse {
@@ -210,9 +213,9 @@ pub async fn health() -> impl IntoResponse {
 /// Serves the built client as the router's fallback.
 ///
 /// Because this is mounted as the fallback, it is also reached by `/api/...`
-/// requests for which no API route matched. Those must keep returning an
-/// (empty) `404` rather than being answered with the SPA shell, so API paths
-/// short-circuit before delegating to `ServeDir`.
+/// and `/app/api/...` requests for which no API route matched. Those must keep
+/// returning an (empty) `404` rather than being answered with the SPA shell, so
+/// reserved paths short-circuit before delegating to `ServeDir`.
 #[derive(Clone)]
 pub struct StaticFiles {
     serve_dir: ServeDir<ServeFile>,
@@ -254,7 +257,7 @@ impl Service<Request> for StaticFiles {
     }
 
     fn call(&mut self, request: Request) -> Self::Future {
-        if is_api_path(request.uri().path()) {
+        if is_reserved_path(request.uri().path()) {
             return Box::pin(async { Ok(StatusCode::NOT_FOUND.into_response()) });
         }
 
@@ -269,15 +272,22 @@ impl Service<Request> for StaticFiles {
     }
 }
 
-fn is_api_path(path: &str) -> bool {
-    path == "/api" || path.starts_with("/api/") || path == "/health"
+/// Paths owned by the server rather than the static client. Requests below
+/// these prefixes must never fall through to the SPA shell.
+fn is_reserved_path(path: &str) -> bool {
+    ["/api", "/app", "/health"].iter().any(|prefix| {
+        path == *prefix
+            || path
+                .strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('/'))
+    })
 }
 
 pub async fn static_cache_control(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
     let mut response = next.run(request).await;
 
-    let cache_control = if is_api_path(&path) {
+    let cache_control = if is_reserved_path(&path) {
         None
     } else if path.starts_with("/_app/immutable/") {
         // Client's immutable build artifacts
@@ -510,16 +520,17 @@ mod tests {
         let router = add_auth_router(
             auth_strategy(true),
             Router::new().nest(
-                "/api",
+                "/app/api",
                 core_routes(state).merge(search_routes(MockSearchService::new())),
             ),
             MockFullUserService::new(),
+            "/app/api",
         );
         let app = router.route("/health", get(health));
         let server = TestServer::new(app);
 
         server
-            .get("/api/search?pattern=ride")
+            .get("/app/api/search?pattern=ride")
             .await
             .assert_status(StatusCode::UNAUTHORIZED);
     }
@@ -542,13 +553,13 @@ mod tests {
 
         let app = Router::new()
             .nest(
-                "/api",
+                "/app/api",
                 core_routes(state).merge(search_routes(search_service)),
             )
             .route_layer(from_extractor::<DefaultUserExtractor>());
         let server = TestServer::new(app);
 
-        let response = server.get("/api/search?pattern=ride").await;
+        let response = server.get("/app/api/search?pattern=ride").await;
 
         response.assert_status(StatusCode::OK);
         assert_eq!(
@@ -571,8 +582,9 @@ mod tests {
 
         let router = add_auth_router(
             auth_strategy(true),
-            Router::new().nest("/api", core_routes(state)),
+            Router::new().nest("/app/api", core_routes(state)),
             MockFullUserService::new(),
+            "/app/api",
         );
         let app = router.route("/health", get(health));
         let server = TestServer::new(app);
@@ -584,7 +596,7 @@ mod tests {
 
         // ...while the API itself is still protected.
         server
-            .get("/api/activities")
+            .get("/app/api/activities")
             .await
             .assert_status(StatusCode::UNAUTHORIZED);
     }
@@ -598,7 +610,7 @@ mod tests {
         };
 
         Router::new()
-            .nest("/api", core_routes(state))
+            .nest("/app/api", core_routes(state))
             .route_layer(from_extractor::<DefaultUserExtractor>())
     }
 
@@ -626,7 +638,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .patch("/api/training/hooper-index/2026-01-15")
+            .patch("/app/api/training/hooper-index/2026-01-15")
             .json(&serde_json::json!({ "fatigue": 5 }))
             .await;
 
@@ -641,7 +653,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .patch("/api/training/hooper-index/2026-01-15")
+            .patch("/app/api/training/hooper-index/2026-01-15")
             .json(&serde_json::json!({ "fatigue": 11 }))
             .await;
 
@@ -660,7 +672,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .patch("/api/training/hooper-index/2026-01-15")
+            .patch("/app/api/training/hooper-index/2026-01-15")
             .json(&serde_json::json!({ "fatigue": 5, "sleep": null }))
             .await;
 
@@ -675,7 +687,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .patch("/api/training/hooper-index/not-a-date")
+            .patch("/app/api/training/hooper-index/not-a-date")
             .json(&serde_json::json!({ "fatigue": 5 }))
             .await;
 
@@ -693,7 +705,9 @@ mod tests {
 
         let server = TestServer::new(build_test_app(training_service));
 
-        let response = server.delete("/api/training/hooper-index/2026-01-15").await;
+        let response = server
+            .delete("/app/api/training/hooper-index/2026-01-15")
+            .await;
 
         response.assert_status(StatusCode::NO_CONTENT);
     }
@@ -705,7 +719,9 @@ mod tests {
 
         let server = TestServer::new(build_test_app(training_service));
 
-        let response = server.delete("/api/training/hooper-index/not-a-date").await;
+        let response = server
+            .delete("/app/api/training/hooper-index/not-a-date")
+            .await;
 
         response.assert_status(StatusCode::BAD_REQUEST);
     }
@@ -731,7 +747,9 @@ mod tests {
 
         let server = TestServer::new(build_test_app(training_service));
 
-        let response = server.get("/api/training/hooper-index/2026-01-15").await;
+        let response = server
+            .get("/app/api/training/hooper-index/2026-01-15")
+            .await;
 
         response.assert_status(StatusCode::OK);
         assert_eq!(
@@ -756,7 +774,9 @@ mod tests {
 
         let server = TestServer::new(build_test_app(training_service));
 
-        let response = server.get("/api/training/hooper-index/2026-01-15").await;
+        let response = server
+            .get("/app/api/training/hooper-index/2026-01-15")
+            .await;
 
         response.assert_status(StatusCode::OK);
         assert_eq!(
@@ -778,7 +798,9 @@ mod tests {
 
         let server = TestServer::new(build_test_app(training_service));
 
-        let response = server.get("/api/training/hooper-index/not-a-date").await;
+        let response = server
+            .get("/app/api/training/hooper-index/not-a-date")
+            .await;
 
         response.assert_status(StatusCode::BAD_REQUEST);
     }
@@ -801,7 +823,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .patch("/api/training/weight-and-nutrition/2026-01-15")
+            .patch("/app/api/training/weight-and-nutrition/2026-01-15")
             .json(&serde_json::json!({ "weight": 70.5, "muscle": null }))
             .await;
 
@@ -816,7 +838,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .patch("/api/training/weight-and-nutrition/not-a-date")
+            .patch("/app/api/training/weight-and-nutrition/not-a-date")
             .json(&serde_json::json!({ "weight": 70.5 }))
             .await;
 
@@ -835,7 +857,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .delete("/api/training/weight-and-nutrition/2026-01-15")
+            .delete("/app/api/training/weight-and-nutrition/2026-01-15")
             .await;
 
         response.assert_status(StatusCode::NO_CONTENT);
@@ -851,7 +873,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .delete("/api/training/weight-and-nutrition/not-a-date")
+            .delete("/app/api/training/weight-and-nutrition/not-a-date")
             .await;
 
         response.assert_status(StatusCode::BAD_REQUEST);
@@ -883,7 +905,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .get("/api/training/weight-and-nutrition/2026-01-15")
+            .get("/app/api/training/weight-and-nutrition/2026-01-15")
             .await;
 
         response.assert_status(StatusCode::OK);
@@ -914,7 +936,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .get("/api/training/weight-and-nutrition/2026-01-15")
+            .get("/app/api/training/weight-and-nutrition/2026-01-15")
             .await;
 
         response.assert_status(StatusCode::OK);
@@ -942,7 +964,7 @@ mod tests {
         let server = TestServer::new(build_test_app(training_service));
 
         let response = server
-            .get("/api/training/weight-and-nutrition/not-a-date")
+            .get("/app/api/training/weight-and-nutrition/not-a-date")
             .await;
 
         response.assert_status(StatusCode::BAD_REQUEST);
@@ -981,7 +1003,7 @@ mod tests {
         fn app_with_api(root: &Path) -> Router {
             Router::new()
                 .nest(
-                    "/api",
+                    "/app/api",
                     Router::new().route("/ping", get(|| async { "pong" })),
                 )
                 .fallback_service(StaticFiles::try_new(root.to_str().unwrap()).unwrap())
@@ -1065,11 +1087,35 @@ mod tests {
             let dir = build_dir();
             let server = TestServer::new(app_with_api(dir.path()));
 
-            server.get("/api/ping").await.assert_text("pong");
+            server.get("/app/api/ping").await.assert_text("pong");
             server
-                .get("/api/does-not-exist")
+                .get("/app/api/does-not-exist")
                 .await
                 .assert_status_not_found();
+        }
+
+        #[tokio::test]
+        async fn reserved_paths_never_fall_through_to_the_spa_shell() {
+            let dir = build_dir();
+            let server = TestServer::new(app(dir.path()));
+
+            for path in [
+                "/api",
+                "/api/does-not-exist",
+                "/app",
+                "/app/api/does-not-exist",
+                "/health/extra",
+            ] {
+                let response = server.get(path).await;
+
+                response.assert_status_not_found();
+                assert_eq!(response.text(), "", "unexpected body for {path}");
+                assert_eq!(
+                    cache_control(&response),
+                    None,
+                    "unexpected cache-control for {path}"
+                );
+            }
         }
 
         #[tokio::test]

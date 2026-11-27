@@ -74,9 +74,7 @@ impl<US: IUserService, AS: IAdminService> FromRef<AdminAppState<US, AS>>
     }
 }
 
-impl<US: IUserService, AS: IAdminService> FromRef<AdminAppState<US, AS>>
-    for Arc<CookieConfig>
-{
+impl<US: IUserService, AS: IAdminService> FromRef<AdminAppState<US, AS>> for Arc<CookieConfig> {
     fn from_ref(input: &AdminAppState<US, AS>) -> Self {
         input.cookie_config.clone()
     }
@@ -124,7 +122,7 @@ pub(crate) fn admin_error_status(err: AdminError) -> StatusCode {
     }
 }
 
-/// Builds the `/api/admin` router, mounted by the HTTP server under `/api`.
+/// Builds the `/admin` router, mounted by the HTTP server under `/app/api`.
 pub fn admin_routes<US, AS>(user_service: US, admin_service: AS) -> Router
 where
     US: IUserService,

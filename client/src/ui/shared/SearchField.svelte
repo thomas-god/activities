@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { PUBLIC_APP_URL } from '$app/env/public';
+	import { API_BASE } from '#lib/api/base.js';
 	import { none, some, type Option } from '#lib/Options.js';
 	import { Search } from '@lucide/svelte';
 	import { tick } from 'svelte';
@@ -27,7 +27,7 @@
 	const searchForPattern = async (pattern: string) => {
 		searchPattern = pattern;
 		if (searchPattern !== null && searchPattern !== '') {
-			const res = await fetch(`${PUBLIC_APP_URL}/api/search?pattern=${searchPattern}`, {
+			const res = await fetch(`${API_BASE}/search?pattern=${searchPattern}`, {
 				method: 'GET',
 				mode: 'cors',
 				credentials: 'include'

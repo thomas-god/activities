@@ -8,7 +8,7 @@ use crate::{
 
 /// Metadata about the authenticated user's account, used by the settings page to know which
 /// account actions apply (email verification state, whether a password is registered). Auth mode
-/// itself is advertised publicly through `/api/auth_info`.
+/// itself is advertised publicly through `/app/api/auth_info`.
 #[derive(Debug, Serialize)]
 pub struct UserInfoResponse {
     email: String,

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import Navbar from '#ui/navigation/Navbar.svelte';
-	import { PUBLIC_APP_URL } from '$app/env/public';
+	import { API_BASE } from '#lib/api/base.js';
 	import { isSome, none, some, type Option } from '#lib/Options.js';
 	import z from 'zod';
 	import { resolve } from '$app/paths';
@@ -18,7 +18,7 @@
 
 	const authLinkPromise: Option<Promise<Response>> = isSome(authLinkToken)
 		? some(
-				fetch(`${PUBLIC_APP_URL}/api/login/validate`, {
+				fetch(`${API_BASE}/login/validate`, {
 					method: 'POST',
 					credentials: 'include',
 					mode: 'cors',
@@ -49,7 +49,7 @@
 		"You're going to receive an email containing an authentication link to login!";
 
 	const postJson = (path: string, body: object): Promise<Response> =>
-		fetch(`${PUBLIC_APP_URL}${path}`, {
+		fetch(`${API_BASE}${path}`, {
 			method: 'POST',
 			credentials: 'include',
 			mode: 'cors',
@@ -96,7 +96,7 @@
 			return Promise.resolve();
 		}
 		const body: UserAuthRequest = { email, password };
-		return submitUserLogin('/api/login', body, () => goto(resolve('/')));
+		return submitUserLogin('/login', body, () => goto(resolve('/')));
 	};
 
 	// Only reachable when email-based auth is enabled: omitting the password requests an
@@ -105,7 +105,7 @@
 		if (!isEmailValid) {
 			return Promise.resolve();
 		}
-		return submitUserLogin('/api/login', { email } satisfies UserAuthRequest, () => {
+		return submitUserLogin('/login', { email } satisfies UserAuthRequest, () => {
 			userLoginInfo = authLinkSentMessage;
 		});
 	};
@@ -114,7 +114,7 @@
 		if (!isEmailValid || password.trim().length === 0) {
 			return Promise.resolve();
 		}
-		return submitUserLogin('/api/register', { email, password }, () => {
+		return submitUserLogin('/register', { email, password }, () => {
 			userLoginInfo = emailAuthEnabled
 				? 'Account created. You can log in with your password, or use the link sent to your inbox.'
 				: 'Account created. You can now log in with your password.';

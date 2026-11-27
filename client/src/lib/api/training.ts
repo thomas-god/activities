@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { PUBLIC_APP_URL } from '$app/env/public';
+import { API_BASE } from './base';
 import { goto } from '$app/navigation';
 import { SportCategories, sports, type Sport, type SportCategory } from '#lib/sport.js';
 import {
@@ -271,7 +271,7 @@ export const metricSportsRepr = (metric: TrainingMetric): Option<string> => {
 export async function fetchTrainingPeriods(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 ): Promise<TrainingPeriodList> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/periods`, {
+	const res = await fetch(`${API_BASE}/training/periods`, {
 		method: 'GET',
 		mode: 'cors',
 		credentials: 'include'
@@ -300,7 +300,7 @@ export async function fetchActiveTrainingPeriods(
 	refDate: Date | string
 ): Promise<TrainingPeriodList> {
 	const res = await fetch(
-		`${PUBLIC_APP_URL}/api/training/periods/active?ref_date=${dayjs(refDate).format('YYYY-MM-DD')}`,
+		`${API_BASE}/training/periods/active?ref_date=${dayjs(refDate).format('YYYY-MM-DD')}`,
 		{
 			method: 'GET',
 			mode: 'cors',
@@ -330,7 +330,7 @@ export async function fetchTrainingPeriodDetails(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	periodId: string
 ): Promise<TrainingPeriodDetails | null> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/period/${periodId}`, {
+	const res = await fetch(`${API_BASE}/training/period/${periodId}`, {
 		method: 'GET',
 		credentials: 'include',
 		mode: 'cors'
@@ -381,7 +381,7 @@ export async function fetchTrainingMetrics(
 		params.set('scope', 'global');
 	}
 
-	const url = `${PUBLIC_APP_URL}/api/training/metrics?${params.toString()}`;
+	const url = `${API_BASE}/training/metrics?${params.toString()}`;
 
 	const res = await fetch(url, {
 		method: 'GET',
@@ -421,7 +421,7 @@ export async function copyTrainingMetricIntoPeriod(
 		body = { newName, ...body };
 	}
 
-	const url = `${PUBLIC_APP_URL}/api/training/metric/${sourceMetric}/copy`;
+	const url = `${API_BASE}/training/metric/${sourceMetric}/copy`;
 
 	const res = await fetch(url, {
 		method: 'POST',
@@ -484,7 +484,7 @@ export async function fetchTrainingNotes(
 		params.set('end', endDate);
 	}
 
-	const url = `${PUBLIC_APP_URL}/api/training/notes?${params.toString()}`;
+	const url = `${API_BASE}/training/notes?${params.toString()}`;
 
 	const res = await fetch(url, {
 		method: 'GET',
@@ -514,7 +514,7 @@ export async function fetchTrainingPeriodNotes(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	periodId: string
 ): Promise<TrainingNotesList> {
-	const url = `${PUBLIC_APP_URL}/api/training/period/${periodId}/notes`;
+	const url = `${API_BASE}/training/period/${periodId}/notes`;
 
 	const res = await fetch(url, {
 		method: 'GET',
@@ -544,7 +544,7 @@ export async function fetchTrainingPeriodMetrics(
 	fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 	periodId: string
 ): Promise<TrainingMetricList> {
-	const url = `${PUBLIC_APP_URL}/api/training/period/${periodId}/metrics`;
+	const url = `${API_BASE}/training/period/${periodId}/metrics`;
 
 	const res = await fetch(url, {
 		method: 'GET',
@@ -575,7 +575,7 @@ export async function createTrainingNote(content: string, date: string): Promise
 		content,
 		date
 	};
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/note`, {
+	const res = await fetch(`${API_BASE}/training/note`, {
 		method: 'POST',
 		mode: 'cors',
 		credentials: 'include',
@@ -608,7 +608,7 @@ export async function updateTrainingNote(
 		content,
 		date
 	};
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/note/${noteId}`, {
+	const res = await fetch(`${API_BASE}/training/note/${noteId}`, {
 		method: 'PATCH',
 		mode: 'cors',
 		credentials: 'include',
@@ -632,7 +632,7 @@ export async function updateTrainingNote(
  * @returns true if successful, false otherwise
  */
 export async function deleteTrainingNote(noteId: string): Promise<boolean> {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/note/${noteId}`, {
+	const res = await fetch(`${API_BASE}/training/note/${noteId}`, {
 		method: 'DELETE',
 		mode: 'cors',
 		credentials: 'include'
@@ -647,7 +647,7 @@ export async function deleteTrainingNote(noteId: string): Promise<boolean> {
 }
 
 export const fetchTrainingMetricTemplates = async () => {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/metrics/templates`, {
+	const res = await fetch(`${API_BASE}/training/metrics/templates`, {
 		method: 'GET',
 		mode: 'cors',
 		credentials: 'include'
@@ -707,7 +707,7 @@ export interface CreateTrainingMetricPayload extends TrainingMetricBasePayload {
 }
 
 export const createTrainingMetric = async (payload: CreateTrainingMetricPayload) => {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/metric`, {
+	const res = await fetch(`${API_BASE}/training/metric`, {
 		body: JSON.stringify(payload),
 		method: 'POST',
 		credentials: 'include',
@@ -724,7 +724,7 @@ export const updateTrainingMetric = async (
 	metric: string,
 	payload: UpdateTrainingMetricPayload
 ) => {
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/metric/${metric}`, {
+	const res = await fetch(`${API_BASE}/training/metric/${metric}`, {
 		body: JSON.stringify(payload),
 		method: 'PATCH',
 		credentials: 'include',
@@ -745,7 +745,7 @@ export const getTrainingMetricPreview = async (
 		start: dayjs(payload.start).format('YYYY-MM-DD'),
 		end: dayjs(payload.end).format('YYYY-MM-DD')
 	});
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/metric/values`, {
+	const res = await fetch(`${API_BASE}/training/metric/values`, {
 		body,
 		method: 'POST',
 		credentials: 'include',
@@ -779,7 +779,7 @@ export const getTrainingMetricPreview = async (
 export async function fetchHooperIndex(date: Date | string): Promise<HooperIndex> {
 	const formattedDate = dayjs(date).format('YYYY-MM-DD');
 
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/hooper-index/${formattedDate}`, {
+	const res = await fetch(`${API_BASE}/training/hooper-index/${formattedDate}`, {
 		method: 'GET',
 		mode: 'cors',
 		credentials: 'include'
@@ -817,7 +817,7 @@ export async function saveHooperIndex(
 	const body = UpdateHooperIndexSchema.parse(patch);
 	const formattedDate = dayjs(date).format('YYYY-MM-DD');
 
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/hooper-index/${formattedDate}`, {
+	const res = await fetch(`${API_BASE}/training/hooper-index/${formattedDate}`, {
 		method: 'PATCH',
 		mode: 'cors',
 		credentials: 'include',
@@ -841,7 +841,7 @@ export async function saveHooperIndex(
 export async function deleteHooperIndex(date: Date | string): Promise<boolean> {
 	const formattedDate = dayjs(date).format('YYYY-MM-DD');
 
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/hooper-index/${formattedDate}`, {
+	const res = await fetch(`${API_BASE}/training/hooper-index/${formattedDate}`, {
 		method: 'DELETE',
 		mode: 'cors',
 		credentials: 'include'
@@ -870,7 +870,7 @@ export async function deleteHooperIndex(date: Date | string): Promise<boolean> {
 export async function fetchWeightAndNutrition(date: Date | string): Promise<WeightAndNutrition> {
 	const formattedDate = dayjs(date).format('YYYY-MM-DD');
 
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/weight-and-nutrition/${formattedDate}`, {
+	const res = await fetch(`${API_BASE}/training/weight-and-nutrition/${formattedDate}`, {
 		method: 'GET',
 		mode: 'cors',
 		credentials: 'include'
@@ -911,7 +911,7 @@ export async function saveWeightAndNutrition(
 	const body = UpdateWeightAndNutritionSchema.parse(patch);
 	const formattedDate = dayjs(date).format('YYYY-MM-DD');
 
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/weight-and-nutrition/${formattedDate}`, {
+	const res = await fetch(`${API_BASE}/training/weight-and-nutrition/${formattedDate}`, {
 		method: 'PATCH',
 		mode: 'cors',
 		credentials: 'include',
@@ -952,7 +952,7 @@ export async function importWeightAndNutritionHistory(
 		formData.append(file.name, file);
 	}
 
-	const response = await fetch(`${PUBLIC_APP_URL}/api/training/weight-and-nutrition/history`, {
+	const response = await fetch(`${API_BASE}/training/weight-and-nutrition/history`, {
 		method: 'POST',
 		credentials: 'include',
 		mode: 'cors',
@@ -985,7 +985,7 @@ export async function importWeightAndNutritionHistory(
 export async function deleteWeightAndNutrition(date: Date | string): Promise<boolean> {
 	const formattedDate = dayjs(date).format('YYYY-MM-DD');
 
-	const res = await fetch(`${PUBLIC_APP_URL}/api/training/weight-and-nutrition/${formattedDate}`, {
+	const res = await fetch(`${API_BASE}/training/weight-and-nutrition/${formattedDate}`, {
 		method: 'DELETE',
 		mode: 'cors',
 		credentials: 'include'

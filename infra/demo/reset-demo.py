@@ -18,7 +18,7 @@ from typing import Any
 import requests
 
 TEMP_DIR = Path("./tmp/demo-tcx")
-API_URL = "http://activities/api"
+API_URL = "http://activities/app/api"
 
 
 def wait_for_api() -> None:

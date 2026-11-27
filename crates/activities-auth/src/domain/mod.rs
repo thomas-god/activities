@@ -580,7 +580,7 @@ impl From<EmailChangeFinalizeResult> for EmailChangeValidationResult {
     }
 }
 
-/// Information about the authenticated user, exposed at `GET /api/account/me`.
+/// Information about the authenticated user, exposed at `GET /app/api/account/me`.
 #[derive(Debug, Clone, Constructor, PartialEq)]
 pub struct UserInfo {
     email: String,

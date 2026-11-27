@@ -43,7 +43,7 @@ pub struct PatchNutrition {
     details: Option<String>,
 }
 
-/// Body of the PATCH /api/activity/{activity_id} request.
+/// Body of the PATCH /app/api/activity/{activity_id} request.
 ///
 /// It mirrors the domain [`ActivityPatch`] (double `Option` convention):
 /// - a field **absent** from the body leaves the current value untouched,
@@ -110,7 +110,7 @@ impl TryFrom<PatchActivityBody> for ActivityPatch {
     }
 }
 
-/// Handler for PATCH /api/activity/{activity_id}
+/// Handler for PATCH /app/api/activity/{activity_id}
 ///
 /// Updates an activity's mutable optional fields using the same double `Option` semantics
 /// as the domain `ActivityPatch`:
@@ -121,22 +121,22 @@ impl TryFrom<PatchActivityBody> for ActivityPatch {
 /// # Examples
 /// ```json
 /// // Set name and RPE
-/// PATCH /api/activity/123
+/// PATCH /app/api/activity/123
 /// Content-Type: application/json
 /// {"name": "Morning Run", "rpe": 7}
 ///
 /// // Clear RPE and workout type
-/// PATCH /api/activity/123
+/// PATCH /app/api/activity/123
 /// Content-Type: application/json
 /// {"rpe": null, "workout_type": null}
 ///
 /// // Set nutrition
-/// PATCH /api/activity/123
+/// PATCH /app/api/activity/123
 /// Content-Type: application/json
 /// {"nutrition": {"bonk_status": "bonked", "details": "Forgot to eat"}}
 ///
 /// // Clear nutrition and feedback
-/// PATCH /api/activity/123
+/// PATCH /app/api/activity/123
 /// Content-Type: application/json
 /// {"nutrition": null, "feedback": null}
 /// ```

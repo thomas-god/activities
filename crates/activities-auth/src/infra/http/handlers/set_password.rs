@@ -43,7 +43,7 @@ fn session_response(
 }
 
 /// Registers the first password for the authenticated user, who must not have one yet. Once a
-/// password is set, `POST /api/password/change` must be used instead.
+/// password is set, `POST /app/api/password/change` must be used instead.
 #[tracing::instrument(skip_all)]
 pub async fn register_password<UR: IUserService>(
     State(state): State<AuthAppState<UR>>,
@@ -69,7 +69,7 @@ pub async fn register_password<UR: IUserService>(
 }
 
 /// Replaces the password of the authenticated user, requiring the current one. If the user has no
-/// password yet, `POST /api/password` (registration flow) must be used instead; no-password and
+/// password yet, `POST /app/api/password` (registration flow) must be used instead; no-password and
 /// wrong-password attempts are indistinguishable from the outside.
 #[tracing::instrument(skip_all)]
 pub async fn update_password<UR: IUserService>(
