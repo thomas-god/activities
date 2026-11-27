@@ -2,7 +2,7 @@ use itertools::Itertools;
 use std::{borrow::Cow, sync::LazyLock};
 
 use axum::{
-    Extension,
+    Extension, Json,
     extract::{Query, State},
     http::StatusCode,
     response::IntoResponse,
@@ -270,7 +270,7 @@ pub async fn get_training_metric_templates() -> Result<impl IntoResponse, Status
             .collect(),
     );
 
-    Ok(serde_json::json!(body).to_string())
+    Ok(Json(body))
 }
 
 fn metric_category(metric: &ActivityMetric) -> TrainingMetricTemplateCategory {

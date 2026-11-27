@@ -1,14 +1,13 @@
 use std::collections::HashMap;
 
 use axum::{
-    Extension,
+    Extension, Json,
     extract::{Query, State},
     http::StatusCode,
     response::IntoResponse,
 };
 use chrono::{DateTime, FixedOffset, Local, NaiveDate};
 use serde::{Deserialize, Serialize, de};
-use serde_json::json;
 
 use crate::{
     domain::{
@@ -73,5 +72,5 @@ pub async fn get_training_periods<
 
     let body = ResponseBody(res.into_iter().map(ResponseBodyItem::from).collect());
 
-    Ok(json!(body).to_string())
+    Ok(Json(body))
 }

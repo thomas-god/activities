@@ -2,7 +2,7 @@ use crate::http::error_status::ApiErrorStatus;
 use std::collections::HashMap;
 
 use axum::{
-    Extension,
+    Extension, Json,
     extract::{Path, Query, State},
     http::StatusCode,
     response::IntoResponse,
@@ -172,7 +172,7 @@ pub async fn get_training_metrics<
             .collect(),
     );
 
-    Ok(json!(body).to_string())
+    Ok(Json(body))
 }
 
 /// Get all training metrics for a specific training period.
@@ -216,7 +216,7 @@ pub async fn get_training_period_metrics<
             .collect(),
     );
 
-    Ok(json!(body).to_string())
+    Ok(Json(body))
 }
 
 #[cfg(test)]
