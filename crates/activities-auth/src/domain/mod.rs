@@ -989,6 +989,8 @@ pub mod test_utils {
                 key: &APIKeyId,
             ) -> Result<(), APIKeyError>;
 
+            async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError>;
+
             async fn match_value_to_key(
                 &self,
                 value: APIKeyValue,
@@ -1085,6 +1087,8 @@ pub mod test_utils {
                 user: &UserId,
                 key: &APIKeyId,
             ) -> Result<(), APIKeyError>;
+
+            async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError>;
 
             async fn match_value_to_key(
                 &self,

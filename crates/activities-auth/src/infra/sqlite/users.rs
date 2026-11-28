@@ -1840,6 +1840,38 @@ impl IAPIKeyRepository for SqliteUsersRepository {
     }
 
     #[tracing::instrument(skip_all, err(Debug))]
+    async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError> {
+        let rows: Vec<ApiKeyRow> = sqlx::query_as(
+            r#"
+              SELECT
+                  u.user_id,
+                  k.key_id,
+                  k.name,
+                  k.permission,
+                  k.key_hash,
+                  k.display,
+                  k.expire_at,
+                  k.disabled_at
+              FROM t_api_keys k
+              JOIN t_users u ON u.rowid = k.user
+              WHERE u.user_id = ?1
+              ;"#,
+        )
+        .bind(user)
+        .fetch_all(&self.readers)
+        .await
+        .map_err(|err| {
+            tracing::warn!("Unable to fetch API key from database: {}", err);
+            APIKeyError::StorageError(anyhow!(err))
+        })?;
+
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| hashed_api_key_from_row(row).ok())
+            .collect())
+    }
+
+    #[tracing::instrument(skip_all, err(Debug))]
     async fn get_key_by_id(&self, key: &APIKeyId) -> Result<HashedAPIKey, APIKeyError> {
         let row: Option<ApiKeyRow> = sqlx::query_as(
             r#"
@@ -4606,6 +4638,19 @@ mod test_sqlite_api_key_repository {
         )
     }
 
+    fn hashed_key_for(user: UserId, id: &str, hash: &str) -> HashedAPIKey {
+        HashedAPIKey::new(
+            user,
+            APIKeyId::from(id),
+            format!("{id} name"),
+            APIPermission::Read,
+            HashedAPIKeyValue::new(hash.to_string()),
+            MaskedAPIKeyValue::new("abc***xyz".to_string()),
+            None,
+            None,
+        )
+    }
+
     fn activity(key: &APIKeyId, text: &str, timestamp: DateTime<Utc>) -> APIKeyActivity {
         APIKeyActivity::new(
             UserId::test_default(),
@@ -4725,6 +4770,110 @@ mod test_sqlite_api_key_repository {
             .await;
 
         assert!(matches!(res, Err(APIKeyError::KeyDoesNotExist)));
+    }
+
+    #[tokio::test]
+    async fn test_list_user_keys_returns_all_keys_of_user() {
+        let (_db_file, repository) = repository_with_test_user().await;
+        let disabled_at = Utc::now();
+        let first = hashed_key_for(UserId::test_default(), "key-1", "hash-1");
+        let second = HashedAPIKey::new(
+            UserId::test_default(),
+            APIKeyId::from("key-2"),
+            "second key".to_string(),
+            APIPermission::Write,
+            HashedAPIKeyValue::new("hash-2".to_string()),
+            MaskedAPIKeyValue::new("def***uvw".to_string()),
+            Some(Utc::now() + TimeDelta::days(30)),
+            Some(disabled_at),
+        );
+        repository.save_key(first.clone()).await.unwrap();
+        repository.save_key(second.clone()).await.unwrap();
+
+        let mut keys = repository
+            .list_user_keys(&UserId::test_default())
+            .await
+            .unwrap();
+        keys.sort_by(|a, b| a.id().as_str().cmp(b.id().as_str()));
+
+        assert_eq!(keys.len(), 2);
+
+        assert_eq!(keys[0].user(), first.user());
+        assert_eq!(keys[0].id(), first.id());
+        assert_eq!(keys[0].name(), first.name());
+        assert!(matches!(keys[0].permission(), APIPermission::Read));
+        assert_eq!(keys[0].value(), first.value());
+        assert_eq!(keys[0].display(), first.display());
+        assert_eq!(keys[0].expire_at(), first.expire_at());
+        assert_eq!(keys[0].disabled_at(), first.disabled_at());
+
+        assert_eq!(keys[1].id(), second.id());
+        assert!(matches!(keys[1].permission(), APIPermission::Write));
+        assert_eq!(keys[1].expire_at(), second.expire_at());
+        assert_eq!(keys[1].disabled_at(), &Some(disabled_at));
+    }
+
+    #[tokio::test]
+    async fn test_list_user_keys_empty_for_user_without_keys() {
+        let (_db_file, repository) = repository_with_test_user().await;
+
+        let keys = repository
+            .list_user_keys(&UserId::test_default())
+            .await
+            .unwrap();
+
+        assert!(keys.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_list_user_keys_empty_for_unknown_user() {
+        let (_db_file, repository) = repository_with_test_user().await;
+        repository
+            .save_key(hashed_key_for(UserId::test_default(), "key-1", "hash-1"))
+            .await
+            .unwrap();
+
+        let keys = repository
+            .list_user_keys(&UserId::from("unknown"))
+            .await
+            .unwrap();
+
+        assert!(keys.is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_list_user_keys_only_returns_keys_of_requested_user() {
+        let (_db_file, repository) = repository_with_test_user().await;
+        let other = UserId::from("other");
+        repository
+            .store_user(
+                &other,
+                &EmailAddress::try_from("other@mail.test").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+
+        repository
+            .save_key(hashed_key_for(UserId::test_default(), "key-1", "hash-1"))
+            .await
+            .unwrap();
+        repository
+            .save_key(hashed_key_for(other.clone(), "key-2", "hash-2"))
+            .await
+            .unwrap();
+
+        let own_keys = repository
+            .list_user_keys(&UserId::test_default())
+            .await
+            .unwrap();
+        assert_eq!(own_keys.len(), 1);
+        assert_eq!(own_keys[0].id(), &APIKeyId::from("key-1"));
+
+        let other_keys = repository.list_user_keys(&other).await.unwrap();
+        assert_eq!(other_keys.len(), 1);
+        assert_eq!(other_keys[0].id(), &APIKeyId::from("key-2"));
+        assert_eq!(other_keys[0].user(), &other);
     }
 
     #[tokio::test]

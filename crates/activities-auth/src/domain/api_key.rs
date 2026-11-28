@@ -287,6 +287,11 @@ pub trait IAPIKeyService: Clone + Send + Sync + 'static {
         key: &APIKeyId,
     ) -> impl Future<Output = Result<(), APIKeyError>> + Send;
 
+    fn list_user_keys(
+        &self,
+        user: &UserId,
+    ) -> impl Future<Output = Result<Vec<HashedAPIKey>, APIKeyError>> + Send;
+
     fn match_value_to_key(
         &self,
         value: APIKeyValue,
@@ -313,6 +318,10 @@ pub trait IAPIKeyRepository: Clone + Send + Sync + 'static {
         user: &UserId,
         key: &APIKeyId,
     ) -> impl Future<Output = Result<(), APIKeyError>> + Send;
+    fn list_user_keys(
+        &self,
+        user: &UserId,
+    ) -> impl Future<Output = Result<Vec<HashedAPIKey>, APIKeyError>> + Send;
     fn get_key_by_id(
         &self,
         key: &APIKeyId,
@@ -392,6 +401,11 @@ where
         }
 
         self.user_repository.delete_key(user, key).await
+    }
+
+    #[tracing::instrument(skip_all)]
+    async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError> {
+        self.user_repository.list_user_keys(user).await
     }
 
     #[tracing::instrument(skip_all)]
@@ -857,6 +871,10 @@ mod tests {
                     user: &UserId,
                     key: &APIKeyId,
                 ) -> Result<(), APIKeyError>;
+                async fn list_user_keys(
+                    &self,
+                    user: &UserId,
+                ) -> Result<Vec<HashedAPIKey>, APIKeyError>;
                 async fn get_key_by_id(
                     &self,
                     key: &APIKeyId,

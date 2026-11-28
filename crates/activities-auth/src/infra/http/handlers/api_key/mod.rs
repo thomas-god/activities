@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     domain::api_key::{
-        APIKey, APIKeyActivity, APIKeyError, APIKeyId, APIPermission, IAPIKeyService,
+        APIKey, APIKeyActivity, APIKeyError, APIKeyId, APIPermission, HashedAPIKey, IAPIKeyService,
     },
     infra::http::{
         AuthenticatedUser,
@@ -36,6 +36,16 @@ pub struct CreateApiKeyResponse {
     value: String,
     display: String,
     expire_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ApiKeyResponse {
+    id: String,
+    name: String,
+    permission: &'static str,
+    display: String,
+    expire_at: Option<DateTime<Utc>>,
+    disabled_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -79,6 +89,19 @@ impl From<APIKey> for CreateApiKeyResponse {
             value: key.value().as_str().to_string(),
             display: key.value().as_display().as_str().to_string(),
             expire_at: *key.expire_at(),
+        }
+    }
+}
+
+impl From<HashedAPIKey> for ApiKeyResponse {
+    fn from(key: HashedAPIKey) -> Self {
+        Self {
+            id: key.id().as_str().to_string(),
+            name: key.name().to_string(),
+            permission: permission_as_str(key.permission()),
+            display: key.display().as_str().to_string(),
+            expire_at: *key.expire_at(),
+            disabled_at: *key.disabled_at(),
         }
     }
 }
@@ -149,6 +172,23 @@ pub async fn delete_api_key<AK: IAPIKeyService>(
     }
 }
 
+/// List all API keys owned by the authenticated user.
+#[tracing::instrument(skip_all)]
+pub async fn list_user_api_keys<AK: IAPIKeyService>(
+    State(state): State<AuthAppState<AK>>,
+    Extension(user): Extension<AuthenticatedUser>,
+) -> impl IntoResponse {
+    match state.user_service.list_user_keys(user.user()).await {
+        Ok(keys) => Json(
+            keys.into_iter()
+                .map(ApiKeyResponse::from)
+                .collect::<Vec<_>>(),
+        )
+        .into_response(),
+        Err(err) => api_key_error_status(err).into_response(),
+    }
+}
+
 /// Returns the activity log of an API key owned by the authenticated user, oldest first.
 #[tracing::instrument(skip_all)]
 pub async fn get_api_key_activity_logs<AK: IAPIKeyService>(
@@ -174,7 +214,10 @@ pub async fn get_api_key_activity_logs<AK: IAPIKeyService>(
 
 pub fn api_key_router<AK: IAPIKeyService>() -> Router<AuthAppState<AK>> {
     Router::new()
-        .route("/account/api-keys", post(create_api_key::<AK>))
+        .route(
+            "/account/api-keys",
+            get(list_user_api_keys::<AK>).post(create_api_key::<AK>),
+        )
         .route("/account/api-keys/{key_id}", delete(delete_api_key::<AK>))
         .route(
             "/account/api-keys/{key_id}/disable",
@@ -205,7 +248,10 @@ mod tests {
     use crate::{
         auth::UserRegistration,
         domain::{
-            api_key::{APIKey, APIKeyActivity, APIKeyError, APIKeyId, APIKeyValue, APIPermission},
+            api_key::{
+                APIKey, APIKeyActivity, APIKeyError, APIKeyId, APIKeyValue, APIPermission,
+                HashedAPIKey, HashedAPIKeyValue, MaskedAPIKeyValue,
+            },
             test_utils::MockAPIKeyService,
         },
         infra::http::CookieConfig,
@@ -235,7 +281,8 @@ mod tests {
         let app = Router::new()
             .route(
                 "/account/api-keys",
-                post(create_api_key::<MockAPIKeyService>),
+                get(list_user_api_keys::<MockAPIKeyService>)
+                    .post(create_api_key::<MockAPIKeyService>),
             )
             .route(
                 "/account/api-keys/{key_id}",
@@ -277,6 +324,45 @@ mod tests {
             text.to_string(),
             timestamp,
         )
+    }
+
+    fn hashed_key(
+        expire_at: Option<DateTime<Utc>>,
+        disabled_at: Option<DateTime<Utc>>,
+    ) -> HashedAPIKey {
+        HashedAPIKey::new(
+            UserId::test_default(),
+            key_id("key-1"),
+            "test key".to_string(),
+            APIPermission::Write,
+            HashedAPIKeyValue::new("hashed-value".to_string()),
+            MaskedAPIKeyValue::new("abc***xyz".to_string()),
+            expire_at,
+            disabled_at,
+        )
+    }
+
+    #[test]
+    fn test_api_key_response_from_hashed_key_maps_all_fields() {
+        let expire_at = Utc::now() + TimeDelta::days(30);
+        let disabled_at = Utc::now();
+
+        let response = ApiKeyResponse::from(hashed_key(Some(expire_at), Some(disabled_at)));
+
+        assert_eq!(response.id, "key-1");
+        assert_eq!(response.name, "test key");
+        assert_eq!(response.permission, "write");
+        assert_eq!(response.display, "abc***xyz");
+        assert_eq!(response.expire_at, Some(expire_at));
+        assert_eq!(response.disabled_at, Some(disabled_at));
+    }
+
+    #[test]
+    fn test_api_key_response_from_hashed_key_without_optional_timestamps() {
+        let response = ApiKeyResponse::from(hashed_key(None, None));
+
+        assert!(response.expire_at.is_none());
+        assert!(response.disabled_at.is_none());
     }
 
     #[tokio::test]
@@ -434,6 +520,59 @@ mod tests {
         let response = server.delete("/account/api-keys/unknown").await;
 
         response.assert_status(StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn test_list_user_api_keys_returns_keys() {
+        let expire_at = Utc::now() + TimeDelta::days(30);
+        let disabled_at = Utc::now();
+        let mut api_key = MockAPIKeyService::new();
+        api_key
+            .expect_list_user_keys()
+            .times(1)
+            .withf(|user| user == &UserId::test_default())
+            .returning(move |_| Ok(vec![hashed_key(Some(expire_at), Some(disabled_at))]));
+        let server = build_server(api_key);
+
+        let response = server.get("/account/api-keys").await;
+
+        response.assert_status(StatusCode::OK);
+        response.assert_json(&json!([{
+            "id": "key-1",
+            "name": "test key",
+            "permission": "write",
+            "display": "abc***xyz",
+            "expire_at": expire_at,
+            "disabled_at": disabled_at,
+        }]));
+    }
+
+    #[tokio::test]
+    async fn test_list_user_api_keys_without_keys_returns_empty_array() {
+        let mut api_key = MockAPIKeyService::new();
+        api_key
+            .expect_list_user_keys()
+            .times(1)
+            .returning(|_| Ok(vec![]));
+        let server = build_server(api_key);
+
+        let response = server.get("/account/api-keys").await;
+
+        response.assert_status(StatusCode::OK);
+        response.assert_json(&json!([]));
+    }
+
+    #[tokio::test]
+    async fn test_list_user_api_keys_storage_error_is_unavailable() {
+        let mut api_key = MockAPIKeyService::new();
+        api_key
+            .expect_list_user_keys()
+            .returning(|_| Err(APIKeyError::StorageError(anyhow::anyhow!("failure"))));
+        let server = build_server(api_key);
+
+        let response = server.get("/account/api-keys").await;
+
+        response.assert_status(StatusCode::SERVICE_UNAVAILABLE);
     }
 
     #[tokio::test]
