@@ -141,7 +141,10 @@ where
             Duration::from_secs(60),
         ));
 
-    let api_key_router = api_key_router();
+    let api_key_router = api_key_router().route_layer(axum::middleware::from_fn_with_state(
+        auth_state.clone(),
+        cookie_auth_middleware::<US, AuthAppState<US>>,
+    ));
 
     let router = mail_router
         .merge(validate_router)
