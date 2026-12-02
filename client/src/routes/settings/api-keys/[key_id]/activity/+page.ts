@@ -4,6 +4,7 @@ import {
 	ApiKeyApiError,
 	fetchApiKey,
 	fetchApiKeyActivity,
+	fetchAuthInfo,
 	type ApiKey,
 	type ApiKeyActivity
 } from '#lib/api/index.js';
@@ -21,6 +22,11 @@ export const load: PageLoad = async ({
 	| { kind: 'error'; errorStatus: number }
 > => {
 	depends(`app:api-key-activity:${params.key_id}`);
+
+	const authInfo = await fetchAuthInfo();
+	if (authInfo.api_keys_enabled === false) {
+		redirect(302, resolve('/settings'));
+	}
 
 	const [key, activities] = await Promise.all([
 		fetchApiKey(params.key_id),

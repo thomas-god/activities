@@ -22,6 +22,7 @@
 	let authInfo = getAuthInfo();
 	const authInfoValue = $derived(isSome(authInfo) && authInfo.value ? authInfo.value : undefined);
 	const emailAuthEnabled = $derived(authInfoValue?.auth_methods?.email ?? false);
+	const apiKeysEnabled = $derived(authInfoValue?.api_keys_enabled ?? true);
 
 	const isNoAuth = $derived(authInfoValue?.strategy === 'NoAuth');
 	// svelte-ignore state_referenced_locally
@@ -436,7 +437,16 @@
 					<p class="text-info">{sessionsInfo}</p>
 				{/if}
 			</fieldset>
-			<ApiKeysSection />
+			{#if apiKeysEnabled}
+				<ApiKeysSection />
+			{:else}
+				<fieldset class="mt-4 fieldset rounded-box border border-base-300 bg-base-100 p-4">
+					<legend class="fieldset-legend">API keys</legend>
+					<p class="text-sm opacity-70">
+						API keys are disabled on this instance. The public API is also unavailable.
+					</p>
+				</fieldset>
+			{/if}
 		</fieldset>
 	</div>
 {/if}

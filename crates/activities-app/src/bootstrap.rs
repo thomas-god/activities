@@ -373,6 +373,7 @@ mod tests {
         UserAuthConfig {
             email: None,
             allow_registration: true,
+            allow_api_keys: true,
             admin_bootstrap: None,
         }
     }
@@ -381,6 +382,7 @@ mod tests {
         UserAuthConfig {
             email: None,
             allow_registration: true,
+            allow_api_keys: true,
             admin_bootstrap: Some(crate::config::AdminBootstrapConfig {
                 email: email.to_string(),
                 password: password.to_string(),

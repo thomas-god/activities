@@ -1,6 +1,7 @@
 use axum::{
     Router,
     extract::FromRef,
+    response::IntoResponse,
     routing::{get, post},
 };
 
@@ -67,10 +68,18 @@ where
     }
 }
 
+async fn api_keys_disabled(
+    _request: axum::extract::Request,
+    _next: axum::middleware::Next,
+) -> axum::response::Response {
+    axum::http::StatusCode::FORBIDDEN.into_response()
+}
+
 pub fn multi_user_login_routes<US: IUserService + IAPIKeyService, S>(
     mut base_router: Router<S>,
     user_service: US,
     registration_mode: UserRegistration,
+    allow_api_keys: bool,
     api_prefix: &str,
 ) -> Router<S>
 where
@@ -141,10 +150,15 @@ where
             Duration::from_secs(60),
         ));
 
-    let api_key_router = api_key_router().route_layer(axum::middleware::from_fn_with_state(
+    let mut api_key_router = api_key_router().route_layer(axum::middleware::from_fn_with_state(
         auth_state.clone(),
         cookie_auth_middleware::<US, AuthAppState<US>>,
     ));
+
+    if !allow_api_keys {
+        // Keep the API keys related routes mounted so requests get a clear 403 instead of 404.
+        api_key_router = api_key_router.route_layer(axum::middleware::from_fn(api_keys_disabled));
+    }
 
     let router = mail_router
         .merge(validate_router)
@@ -192,10 +206,19 @@ mod tests {
             user_service: MockFullUserService,
             registration_mode: UserRegistration,
         ) -> TestApp {
+            Self::new_with_api_keys(user_service, registration_mode, true).await
+        }
+
+        async fn new_with_api_keys(
+            user_service: MockFullUserService,
+            registration_mode: UserRegistration,
+            allow_api_keys: bool,
+        ) -> TestApp {
             let app = multi_user_login_routes(
                 Router::new().route("/", get(protected_route)),
                 user_service,
                 registration_mode,
+                allow_api_keys,
                 "/app/api",
             );
 
@@ -219,6 +242,13 @@ mod tests {
             }
         }
 
+        fn get(&self, path: &str) -> reqwest::RequestBuilder {
+            let base_url = Some(&self.base_url);
+            let base = Url::options().base_url(base_url);
+            let url = base.parse(path).unwrap();
+            self.client.get(url)
+        }
+
         fn post(&self, path: &str) -> reqwest::RequestBuilder {
             let base_url = Some(&self.base_url);
             let base = Url::options().base_url(base_url);
@@ -237,6 +267,37 @@ mod tests {
         fn drop(&mut self) {
             self.server.abort()
         }
+    }
+
+    #[tokio::test]
+    async fn test_api_key_management_is_forbidden_when_disabled() {
+        let app = TestApp::new_with_api_keys(
+            MockFullUserService::new(),
+            UserRegistration::Allowed,
+            false,
+        )
+        .await;
+
+        let response = app
+            .get("/app/api/account/api-keys")
+            .send()
+            .await
+            .expect("Should succeed");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+        let response = app
+            .post_json(
+                "/app/api/account/api-keys",
+                serde_json::json!({
+                    "name": "test",
+                    "permission": "read",
+                    "duration_seconds": null
+                }),
+            )
+            .send()
+            .await
+            .expect("Should succeed");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
     #[tokio::test]

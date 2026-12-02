@@ -26,6 +26,7 @@ const MULTI_USER_MAILER_PASSWORD_KEY: &str = "ACTIVITIES_MAILER_PASSWORD";
 const MULTI_USER_MAILER_RELAY_KEY: &str = "ACTIVITIES_MAILER_RELAY";
 const MULTI_USER_MAILER_DOMAIN_KEY: &str = "ACTIVITIES_MAILER_DOMAIN";
 const MULTI_USER_ALLOW_REGISTRATION_KEY: &str = "ACTIVITIES_ALLOW_REGISTRATION";
+const MULTI_USER_ALLOW_API_KEYS_KEY: &str = "ACTIVITIES_ALLOW_API_KEYS";
 const MULTI_USER_BOOTSTRAP_ADMIN_EMAIL_KEY: &str = "ACTIVITIES_BOOTSTRAP_ADMIN_EMAIL";
 const MULTI_USER_BOOTSTRAP_ADMIN_PASSWORD_KEY: &str = "ACTIVITIES_BOOTSTRAP_ADMIN_PASSWORD";
 
@@ -318,6 +319,7 @@ impl AdminBootstrapConfig {
 pub struct UserAuthConfig {
     pub email: Option<EmailAuthConfig>,
     pub allow_registration: bool,
+    pub allow_api_keys: bool,
     pub admin_bootstrap: Option<AdminBootstrapConfig>,
 }
 impl UserAuthConfig {
@@ -329,12 +331,22 @@ impl UserAuthConfig {
             Some(value) => parse_bool(MULTI_USER_ALLOW_REGISTRATION_KEY, &value)?,
         };
 
+        let allow_api_keys = load_env(env, MULTI_USER_ALLOW_API_KEYS_KEY)
+            .as_string()
+            .filter(|value| !value.is_empty());
+
+        let allow_api_keys = match allow_api_keys {
+            None => true,
+            Some(value) => parse_bool(MULTI_USER_ALLOW_API_KEYS_KEY, &value)?,
+        };
+
         let email = EmailAuthConfig::try_from_env(env)?;
         let admin_bootstrap = AdminBootstrapConfig::try_from_env(env)?;
 
         Ok(UserAuthConfig {
             email,
             allow_registration,
+            allow_api_keys,
             admin_bootstrap,
         })
     }
@@ -725,6 +737,74 @@ mod test_config {
         let err = UserAuthConfig::try_from_env(&env).unwrap_err();
 
         assert!(err.contains(MULTI_USER_ALLOW_REGISTRATION_KEY));
+        assert!(err.contains("banana"));
+    }
+
+    #[test]
+    fn test_multi_user_allow_api_keys_defaults_to_true() {
+        let env = MockEnvironment::default();
+
+        assert!(UserAuthConfig::try_from_env(&env).unwrap().allow_api_keys);
+    }
+
+    #[test]
+    fn test_multi_user_allow_api_keys_false() {
+        let mut env = MockEnvironment::default();
+        env.set_var(
+            MULTI_USER_ALLOW_API_KEYS_KEY,
+            EnvironmentVariable::Set("false".to_string()),
+        );
+
+        assert!(!UserAuthConfig::try_from_env(&env).unwrap().allow_api_keys);
+    }
+
+    #[test]
+    fn test_multi_user_allow_api_keys_empty_value_uses_default() {
+        let mut env = MockEnvironment::default();
+        env.set_var(
+            MULTI_USER_ALLOW_API_KEYS_KEY,
+            EnvironmentVariable::Set(String::new()),
+        );
+
+        assert!(UserAuthConfig::try_from_env(&env).unwrap().allow_api_keys);
+    }
+
+    #[test]
+    fn test_multi_user_allow_api_keys_accepts_boolean_variants() {
+        for (value, expected) in [
+            ("true", true),
+            ("TRUE", true),
+            ("1", true),
+            ("false", false),
+            ("False", false),
+            ("0", false),
+        ] {
+            let mut env = MockEnvironment::default();
+            env.set_var(
+                MULTI_USER_ALLOW_API_KEYS_KEY,
+                EnvironmentVariable::Set(value.to_string()),
+            );
+
+            let config = UserAuthConfig::try_from_env(&env).unwrap();
+
+            assert_eq!(
+                config.allow_api_keys, expected,
+                "unexpected value for `{value}`"
+            );
+        }
+    }
+
+    #[test]
+    fn test_multi_user_allow_api_keys_invalid_value_errors() {
+        let mut env = MockEnvironment::default();
+        env.set_var(
+            MULTI_USER_ALLOW_API_KEYS_KEY,
+            EnvironmentVariable::Set("banana".to_string()),
+        );
+
+        let err = UserAuthConfig::try_from_env(&env).unwrap_err();
+
+        assert!(err.contains(MULTI_USER_ALLOW_API_KEYS_KEY));
         assert!(err.contains("banana"));
     }
 

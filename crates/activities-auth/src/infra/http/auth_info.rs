@@ -11,6 +11,7 @@ use crate::{
 #[derive(Debug, Clone, Serialize)]
 pub struct AuthInfoResponse {
     registration_open: bool,
+    api_keys_enabled: bool,
     auth_methods: AuthInfoMethods,
 }
 
@@ -40,12 +41,14 @@ where
     S: Clone + Send + Sync + 'static,
 {
     let registration_open = bool::from(strategy.registration());
+    let api_keys_enabled = strategy.allow_api_keys();
     let auth_methods = AuthInfoMethods::from(strategy.auth_methods());
 
     let router = multi_user_login_routes(
         base_router,
         user_service,
         strategy.registration().clone(),
+        strategy.allow_api_keys(),
         api_prefix,
     );
 
@@ -53,6 +56,7 @@ where
         .route("/auth_info", get(auth_info))
         .with_state(AuthInfoResponse {
             registration_open,
+            api_keys_enabled,
             auth_methods,
         });
     router.nest(api_prefix, info_router)
@@ -74,10 +78,15 @@ mod tests {
 
     use super::*;
 
-    fn multi_user_strategy(email: bool, allow_registration: bool) -> UserAuthStrategy {
+    fn multi_user_strategy(
+        email: bool,
+        allow_registration: bool,
+        allow_api_keys: bool,
+    ) -> UserAuthStrategy {
         UserAuthStrategy::new(
             AuthMethods::new(email),
             UserRegistration::from(allow_registration),
+            allow_api_keys,
         )
     }
 
@@ -96,7 +105,7 @@ mod tests {
     #[tokio::test]
     async fn test_password_only_mode_reports_multi_user_strategy_with_password_method() {
         let server = build_server(
-            multi_user_strategy(false, false),
+            multi_user_strategy(false, false, true),
             MockFullUserService::new(),
         );
 
@@ -104,19 +113,37 @@ mod tests {
         response.assert_status(StatusCode::OK);
         let body: serde_json::Value = response.json();
         assert_eq!(body["registration_open"], false);
+        assert_eq!(body["api_keys_enabled"], true);
         assert_eq!(body["auth_methods"]["email"], false);
         assert_eq!(body["auth_methods"]["password"], true);
     }
 
     #[tokio::test]
     async fn test_email_and_password_mode_reports_both_methods() {
-        let server = build_server(multi_user_strategy(true, true), MockFullUserService::new());
+        let server = build_server(
+            multi_user_strategy(true, true, true),
+            MockFullUserService::new(),
+        );
 
         let response = server.get("/app/api/auth_info").await;
         response.assert_status(StatusCode::OK);
         let body: serde_json::Value = response.json();
         assert_eq!(body["registration_open"], true);
+        assert_eq!(body["api_keys_enabled"], true);
         assert_eq!(body["auth_methods"]["email"], true);
         assert_eq!(body["auth_methods"]["password"], true);
+    }
+
+    #[tokio::test]
+    async fn test_auth_info_reports_api_keys_disabled() {
+        let server = build_server(
+            multi_user_strategy(false, true, false),
+            MockFullUserService::new(),
+        );
+
+        let response = server.get("/app/api/auth_info").await;
+        response.assert_status(StatusCode::OK);
+        let body: serde_json::Value = response.json();
+        assert_eq!(body["api_keys_enabled"], false);
     }
 }

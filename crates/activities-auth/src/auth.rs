@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
 use activities_core::infra::config::UserAuthConfig;
+use derive_more::Constructor;
 
 use crate::domain::AuthMethods;
 
@@ -31,26 +32,24 @@ impl From<&UserRegistration> for bool {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Constructor)]
 pub struct UserAuthStrategy {
     auth_methods: AuthMethods,
     registration: UserRegistration,
+    allow_api_keys: bool,
 }
 
 impl UserAuthStrategy {
-    pub fn new(auth_methods: AuthMethods, registration: UserRegistration) -> Self {
-        Self {
-            auth_methods,
-            registration,
-        }
-    }
-
     pub fn auth_methods(&self) -> &AuthMethods {
         &self.auth_methods
     }
 
     pub fn registration(&self) -> &UserRegistration {
         &self.registration
+    }
+
+    pub fn allow_api_keys(&self) -> bool {
+        self.allow_api_keys
     }
 }
 
@@ -59,6 +58,7 @@ impl From<&UserAuthConfig> for UserAuthStrategy {
         Self {
             auth_methods: AuthMethods::new(config.email.is_some()),
             registration: config.allow_registration.into(),
+            allow_api_keys: config.allow_api_keys,
         }
     }
 }

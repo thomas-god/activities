@@ -1,6 +1,7 @@
 //! Common response handling for the public `/api/v1` API.
 
 use axum::{
+    Json,
     body::{Body, to_bytes},
     http::{
         HeaderValue, Method, StatusCode,
@@ -85,6 +86,15 @@ pub async fn api_v1_error_envelope(request: axum::extract::Request, next: Next) 
 /// this into the standard JSON 404 body.
 pub async fn not_found() -> impl IntoResponse {
     StatusCode::NOT_FOUND
+}
+
+/// Fallback for every `/api/v1/*` path when the public API is disabled. The
+/// error envelope middleware turns this into the standard JSON body.
+pub async fn api_disabled() -> impl IntoResponse {
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({ "error": "The public API is disabled on this instance." })),
+    )
 }
 
 fn existing_message(bytes: &[u8]) -> Option<String> {

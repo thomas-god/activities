@@ -142,60 +142,26 @@ impl<
             .parse::<HeaderValue>()
             .with_context(|| format!("Not a valid origin {}", config.allow_origin))?;
 
-        // The browser API is cookie-authenticated and cross-origin only from the
-        // configured client origin.
-        let browser_api_routes =
-            core_routes(state.clone()).merge(search_routes(search_service.clone()));
-        let mut browser_router = Router::new().nest("/app/api", browser_api_routes);
-        browser_router = browser_router.nest(
-            "/app/api",
-            admin_routes(user_service.clone(), admin_service),
+        let client_router = build_client_router(
+            &state,
+            &user_service,
+            admin_service,
+            &search_service,
+            UserAuthStrategy::from(&user_config),
+            origin,
         );
 
-        let auth_strategy = UserAuthStrategy::from(&user_config);
-        let browser_router = add_auth_router(
-            auth_strategy,
-            browser_router,
-            user_service.clone(),
-            "/app/api",
-        )
-        .layer(
-            CorsLayer::new()
-                .allow_headers([CONTENT_TYPE, COOKIE, SET_COOKIE, CONTENT_DISPOSITION])
-                .expose_headers([CONTENT_DISPOSITION])
-                .allow_origin([origin])
-                .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::PATCH])
-                .allow_credentials(true),
+        let public_api_router = build_public_api_router(
+            state,
+            user_service,
+            search_service,
+            user_config.allow_api_keys,
         );
 
-        // The public API is API-key-authenticated, never cookie-authenticated,
-        // and has no CORS policy: it is meant for scripts and agents.
-        let (public_v1_router, openapi_document) = public::routes(state, search_service);
-        let authenticated_public_router = Router::new()
-            .nest("/api/v1", public_v1_router)
-            .route_layer(from_fn_with_state(
-                ApiKeyAuthState::new(user_service),
-                api_key_auth_middleware,
-            ));
-
-        // The OpenAPI document is public: it must stay outside the API-key
-        // middleware.
-        let openapi_router: Router = Router::new()
-            .route("/api/v1/openapi.json", get(public::openapi::openapi_json))
-            .with_state(Arc::new(openapi_document));
-
-        let public_router = Router::new()
-            .merge(authenticated_public_router)
-            .merge(openapi_router)
-            .layer(middleware::from_fn(public::api_v1_no_store))
-            .layer(middleware::from_fn(public::api_v1_error_envelope));
-
-        // Mount /health *after* the auth routers: `route_layer` inside
-        // `add_auth_router` only wraps the routes that already exist when it
-        // is called, so mounting afterwards keeps the healthcheck outside the
-        // auth middleware.
-        let mut router = browser_router
-            .merge(public_router)
+        // Mount /health *after* the auth routers to keeps the healthcheck outside the auth
+        // middlewares.
+        let mut router = client_router
+            .merge(public_api_router)
             .route("/health", get(health));
 
         if let Some(static_path) = &config.static_assets_path {
@@ -233,6 +199,95 @@ impl<
         .await
         .context("received error from running server")?;
         Ok(())
+    }
+}
+
+/// The API for the client/frontend is cookie-authenticated and cross-origin only from the
+/// configured client origin.
+fn build_client_router<AS, PF, TMS, US, PS, AD, SS>(
+    state: &AppState<AS, PF, TMS, PS>,
+    user_service: &US,
+    admin_service: AD,
+    search_service: &SS,
+    auth_strategy: UserAuthStrategy,
+    origin: HeaderValue,
+) -> Router
+where
+    AS: IActivityService,
+    PF: ParseFile,
+    TMS: ITrainingService,
+    US: IUserService + IAPIKeyService,
+    PS: IPreferencesService,
+    AD: IAdminService,
+    SS: ISearchService,
+{
+    let browser_api_routes =
+        core_routes((*state).clone()).merge(search_routes((*search_service).clone()));
+    let browser_router = Router::new().nest("/app/api", browser_api_routes).nest(
+        "/app/api",
+        admin_routes((*user_service).clone(), admin_service),
+    );
+
+    add_auth_router(
+        auth_strategy,
+        browser_router,
+        (*user_service).clone(),
+        "/app/api",
+    )
+    .layer(
+        CorsLayer::new()
+            .allow_headers([CONTENT_TYPE, COOKIE, SET_COOKIE, CONTENT_DISPOSITION])
+            .expose_headers([CONTENT_DISPOSITION])
+            .allow_origin([origin])
+            .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::PATCH])
+            .allow_credentials(true),
+    )
+}
+
+/// The public API is API-key-authenticated and has no CORS policy since it is meant for scripts and
+/// agents. When API keys are disabled it is not exposed at all.
+fn build_public_api_router<AS, PF, TMS, US, PS, SS>(
+    state: AppState<AS, PF, TMS, PS>,
+    user_service: US,
+    search_service: SS,
+    allow_api_keys: bool,
+) -> Router
+where
+    AS: IActivityService,
+    PF: ParseFile,
+    TMS: ITrainingService,
+    US: IUserService + IAPIKeyService,
+    PS: IPreferencesService,
+    SS: ISearchService,
+{
+    if allow_api_keys {
+        let (public_v1_router, openapi_document) = public::routes(state, search_service);
+        let authenticated_public_router = Router::new()
+            .nest("/api/v1", public_v1_router)
+            .route_layer(from_fn_with_state(
+                ApiKeyAuthState::new(user_service),
+                api_key_auth_middleware,
+            ));
+
+        // The OpenAPI document is public: it must stay outside the API-key
+        // middleware.
+        let openapi_router: Router = Router::new()
+            .route("/api/v1/openapi.json", get(public::openapi::openapi_json))
+            .with_state(Arc::new(openapi_document));
+
+        Router::new()
+            .merge(authenticated_public_router)
+            .merge(openapi_router)
+            .layer(middleware::from_fn(public::api_v1_no_store))
+            .layer(middleware::from_fn(public::api_v1_error_envelope))
+    } else {
+        Router::new()
+            .nest(
+                "/api/v1",
+                Router::new().fallback(public::error::api_disabled),
+            )
+            .layer(middleware::from_fn(public::api_v1_no_store))
+            .layer(middleware::from_fn(public::api_v1_error_envelope))
     }
 }
 
@@ -537,7 +592,7 @@ mod tests {
     };
 
     fn auth_strategy(email: bool) -> UserAuthStrategy {
-        UserAuthStrategy::new(AuthMethods::new(email), UserRegistration::Allowed)
+        UserAuthStrategy::new(AuthMethods::new(email), UserRegistration::Allowed, true)
     }
 
     fn user_service(session_valid: bool, api_key: Option<HashedAPIKey>) -> MockFullUserService {
@@ -579,6 +634,14 @@ mod tests {
         user_service: MockFullUserService,
         activity_service: MockActivityService,
     ) -> TestServer {
+        full_app_with_api_keys(user_service, activity_service, true).await
+    }
+
+    async fn full_app_with_api_keys(
+        user_service: MockFullUserService,
+        activity_service: MockActivityService,
+        allow_api_keys: bool,
+    ) -> TestServer {
         let config = BaseConfig {
             server_port: "0".to_string(),
             allow_origin: "http://localhost".to_string(),
@@ -588,6 +651,7 @@ mod tests {
         let user_config = UserAuthConfig {
             email: None,
             allow_registration: true,
+            allow_api_keys,
             admin_bootstrap: None,
         };
 
@@ -631,6 +695,64 @@ mod tests {
 
         response.assert_status_ok();
         assert_eq!(response.json::<serde_json::Value>()["openapi"], "3.2.0");
+    }
+
+    #[tokio::test]
+    async fn public_api_is_disabled_when_api_keys_are_disabled() {
+        let server =
+            full_app_with_api_keys(user_service(false, None), MockActivityService::new(), false)
+                .await;
+
+        for path in ["/api/v1/activities", "/api/v1/openapi.json"] {
+            let response = server
+                .get(path)
+                .add_header("authorization", "ApiKey-v1 test-token")
+                .await;
+
+            response.assert_status(StatusCode::FORBIDDEN);
+            assert_eq!(response.headers()["cache-control"], "no-store");
+            let body: serde_json::Value = response.json();
+            assert_eq!(body["error"]["code"], "forbidden");
+            assert_eq!(
+                body["error"]["message"],
+                "The public API is disabled on this instance."
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn api_key_management_is_forbidden_when_api_keys_are_disabled() {
+        let server =
+            full_app_with_api_keys(user_service(false, None), MockActivityService::new(), false)
+                .await;
+
+        server
+            .get("/app/api/account/api-keys")
+            .await
+            .assert_status(StatusCode::FORBIDDEN);
+        server
+            .post("/app/api/account/api-keys")
+            .json(&serde_json::json!({
+                "name": "test",
+                "permission": "read",
+                "duration_seconds": null
+            }))
+            .await
+            .assert_status(StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn auth_info_reports_api_keys_disabled() {
+        let server =
+            full_app_with_api_keys(user_service(false, None), MockActivityService::new(), false)
+                .await;
+
+        let response = server.get("/app/api/auth_info").await;
+        response.assert_status_ok();
+        assert_eq!(
+            response.json::<serde_json::Value>()["api_keys_enabled"],
+            false
+        );
     }
 
     #[tokio::test]

@@ -11,6 +11,7 @@ export interface AuthMethods {
 export interface AuthInfo {
 	strategy?: AuthStrategy;
 	registration_open?: boolean;
+	api_keys_enabled?: boolean;
 	auth_methods?: AuthMethods;
 }
 
