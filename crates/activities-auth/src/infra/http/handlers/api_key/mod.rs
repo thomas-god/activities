@@ -5,7 +5,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::IntoResponse,
-    routing::{delete, get, post},
+    routing::{get, post},
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -189,6 +189,23 @@ pub async fn list_user_api_keys<AK: IAPIKeyService>(
     }
 }
 
+/// Fetch API key by its ID.
+#[tracing::instrument(skip_all)]
+pub async fn fetch_api_key<AK: IAPIKeyService>(
+    State(state): State<AuthAppState<AK>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(key_id): Path<String>,
+) -> impl IntoResponse {
+    match state
+        .user_service
+        .fetch_key(user.user(), &APIKeyId::from(key_id))
+        .await
+    {
+        Ok(key) => Json(ApiKeyResponse::from(key)).into_response(),
+        Err(err) => api_key_error_status(err).into_response(),
+    }
+}
+
 /// Returns the activity log of an API key owned by the authenticated user, oldest first.
 #[tracing::instrument(skip_all)]
 pub async fn get_api_key_activity_logs<AK: IAPIKeyService>(
@@ -218,7 +235,10 @@ pub fn api_key_router<AK: IAPIKeyService>() -> Router<AuthAppState<AK>> {
             "/account/api-keys",
             get(list_user_api_keys::<AK>).post(create_api_key::<AK>),
         )
-        .route("/account/api-keys/{key_id}", delete(delete_api_key::<AK>))
+        .route(
+            "/account/api-keys/{key_id}",
+            get(fetch_api_key::<AK>).delete(delete_api_key::<AK>),
+        )
         .route(
             "/account/api-keys/{key_id}/disable",
             post(disable_api_key::<AK>),
@@ -238,7 +258,12 @@ pub fn api_key_router<AK: IAPIKeyService>() -> Router<AuthAppState<AK>> {
 mod tests {
     use std::sync::Arc;
 
-    use axum::{Router, http::StatusCode, middleware, routing::get};
+    use axum::{
+        Router,
+        http::StatusCode,
+        middleware,
+        routing::{delete, get},
+    };
     use axum_test::TestServer;
     use chrono::{TimeDelta, Utc};
     use serde_json::json;

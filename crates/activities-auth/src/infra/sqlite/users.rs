@@ -1840,6 +1840,38 @@ impl IAPIKeyRepository for SqliteUsersRepository {
     }
 
     #[tracing::instrument(skip_all, err(Debug))]
+    async fn get_key(&self, user: &UserId, key: &APIKeyId) -> Result<HashedAPIKey, APIKeyError> {
+        let row: Option<ApiKeyRow> = sqlx::query_as(
+            r#"
+        SELECT
+            u.user_id,
+            k.key_id,
+            k.name,
+            k.permission,
+            k.key_hash,
+            k.display,
+            k.expire_at,
+            k.disabled_at
+        FROM t_api_keys k
+        JOIN t_users u ON u.rowid = k.user
+        WHERE k.key_id = ?1 AND u.user_id = ?2
+        ;"#,
+        )
+        .bind(key.as_str())
+        .bind(user.to_string())
+        .fetch_optional(&self.readers)
+        .await
+        .map_err(|err| {
+            tracing::warn!("Unable to fetch API key from database: {}", err);
+            APIKeyError::StorageError(anyhow!(err))
+        })?;
+
+        row.map(hashed_api_key_from_row)
+            .transpose()?
+            .ok_or(APIKeyError::KeyDoesNotExist)
+    }
+
+    #[tracing::instrument(skip_all, err(Debug))]
     async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError> {
         let rows: Vec<ApiKeyRow> = sqlx::query_as(
             r#"
@@ -4704,6 +4736,75 @@ mod test_sqlite_api_key_repository {
             .await
             .unwrap();
         assert_eq!(stored.disabled_at(), &Some(disabled_at));
+    }
+
+    #[tokio::test]
+    async fn test_save_and_get_key_round_trip() {
+        let (_db_file, repository) = repository_with_test_user().await;
+        let key = hashed_key("key-1");
+
+        repository.save_key(key.clone()).await.unwrap();
+
+        let stored = repository
+            .get_key(&UserId::test_default(), key.id())
+            .await
+            .unwrap();
+        assert_eq!(stored.user(), key.user());
+        assert_eq!(stored.id(), key.id());
+        assert_eq!(stored.name(), key.name());
+        assert!(matches!(stored.permission(), APIPermission::Write));
+        assert_eq!(stored.value(), key.value());
+        assert_eq!(stored.display(), key.display());
+        assert_eq!(stored.expire_at(), key.expire_at());
+        assert_eq!(stored.disabled_at(), key.disabled_at());
+    }
+
+    #[tokio::test]
+    async fn test_get_unknown_key_is_not_found() {
+        let (_db_file, repository) = repository_with_test_user().await;
+
+        let res = repository
+            .get_key(&UserId::test_default(), &APIKeyId::from("unknown"))
+            .await;
+
+        assert!(matches!(res, Err(APIKeyError::KeyDoesNotExist)));
+    }
+
+    #[tokio::test]
+    async fn test_get_key_of_other_user_is_not_found() {
+        let (_db_file, repository) = repository_with_test_user().await;
+        let other = UserId::from("other");
+        repository
+            .store_user(
+                &other,
+                &EmailAddress::try_from("other@mail.test").unwrap(),
+                None,
+            )
+            .await
+            .unwrap();
+        let key = hashed_key_for(UserId::test_default(), "key-1", "hash-1");
+        repository.save_key(key.clone()).await.unwrap();
+
+        let res = repository.get_key(&other, key.id()).await;
+
+        assert!(matches!(res, Err(APIKeyError::KeyDoesNotExist)));
+    }
+
+    #[tokio::test]
+    async fn test_get_key_with_invalid_permission_for_user_is_a_storage_error() {
+        let (_db_file, repository) = repository_with_test_user().await;
+        let key = hashed_key("key-1");
+        repository.save_key(key.clone()).await.unwrap();
+
+        sqlx::query("UPDATE t_api_keys SET permission = 'bogus' WHERE key_id = ?1;")
+            .bind(key.id().as_str())
+            .execute(&repository.writer)
+            .await
+            .unwrap();
+
+        let res = repository.get_key(&UserId::test_default(), key.id()).await;
+
+        assert!(matches!(res, Err(APIKeyError::StorageError(_))));
     }
 
     #[tokio::test]

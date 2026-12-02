@@ -989,6 +989,12 @@ pub mod test_utils {
                 key: &APIKeyId,
             ) -> Result<(), APIKeyError>;
 
+            async fn fetch_key(
+                &self,
+                user: &UserId,
+                key: &APIKeyId,
+            ) -> Result<HashedAPIKey, APIKeyError>;
+
             async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError>;
 
             async fn match_value_to_key(
@@ -1087,6 +1093,12 @@ pub mod test_utils {
                 user: &UserId,
                 key: &APIKeyId,
             ) -> Result<(), APIKeyError>;
+
+            async fn fetch_key(
+                &self,
+                user: &UserId,
+                key: &APIKeyId,
+            ) -> Result<HashedAPIKey, APIKeyError>;
 
             async fn list_user_keys(&self, user: &UserId) -> Result<Vec<HashedAPIKey>, APIKeyError>;
 

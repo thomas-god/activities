@@ -287,6 +287,12 @@ pub trait IAPIKeyService: Clone + Send + Sync + 'static {
         key: &APIKeyId,
     ) -> impl Future<Output = Result<(), APIKeyError>> + Send;
 
+    fn fetch_key(
+        &self,
+        user: &UserId,
+        key: &APIKeyId,
+    ) -> impl Future<Output = Result<HashedAPIKey, APIKeyError>> + Send;
+
     fn list_user_keys(
         &self,
         user: &UserId,
@@ -318,6 +324,11 @@ pub trait IAPIKeyRepository: Clone + Send + Sync + 'static {
         user: &UserId,
         key: &APIKeyId,
     ) -> impl Future<Output = Result<(), APIKeyError>> + Send;
+    fn get_key(
+        &self,
+        user: &UserId,
+        key: &APIKeyId,
+    ) -> impl Future<Output = Result<HashedAPIKey, APIKeyError>> + Send;
     fn list_user_keys(
         &self,
         user: &UserId,
@@ -401,6 +412,17 @@ where
         }
 
         self.user_repository.delete_key(user, key).await
+    }
+
+    #[tracing::instrument(skip_all)]
+    async fn fetch_key(&self, user: &UserId, key: &APIKeyId) -> Result<HashedAPIKey, APIKeyError> {
+        let existing = self.user_repository.get_key_by_id(key).await?;
+
+        if existing.user() != user {
+            return Err(APIKeyError::UserDoesNotOwnKey);
+        }
+
+        Ok(existing)
     }
 
     #[tracing::instrument(skip_all)]
@@ -871,6 +893,11 @@ mod tests {
                     user: &UserId,
                     key: &APIKeyId,
                 ) -> Result<(), APIKeyError>;
+                async fn get_key(
+                    &self,
+                    user: &UserId,
+                    key: &APIKeyId,
+                ) -> Result<HashedAPIKey, APIKeyError>;
                 async fn list_user_keys(
                     &self,
                     user: &UserId,
