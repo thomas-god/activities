@@ -1,6 +1,5 @@
 //! OpenAPI document for the public `/api/v1` API.
 
-use axum::Json;
 use utoipa::{
     Modify, OpenApi,
     openapi::security::{ApiKey, ApiKeyValue, SecurityScheme},
@@ -47,18 +46,10 @@ pub fn move_query_operation(openapi: &mut utoipa::openapi::OpenApi) {
     }
 }
 
-pub async fn openapi_json(
-    axum::extract::State(document): axum::extract::State<std::sync::Arc<utoipa::openapi::OpenApi>>,
-) -> Json<std::sync::Arc<utoipa::openapi::OpenApi>> {
-    Json(document)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
-    use axum::{Router, routing::get};
-    use axum_test::TestServer;
     use serde_json::Value;
 
     use activities_core::domain::{
@@ -72,8 +63,6 @@ mod tests {
         http::{AppState, public::routes},
         parser::test_utils::MockFileParser,
     };
-
-    use super::*;
 
     fn build_document() -> utoipa::openapi::OpenApi {
         let state = AppState {
@@ -190,20 +179,5 @@ mod tests {
                 "{method} {path} is missing from the OpenAPI document"
             );
         }
-    }
-
-    #[tokio::test]
-    async fn document_is_served_as_json() {
-        let app: Router = Router::new()
-            .route("/api/v1/openapi.json", get(openapi_json))
-            .with_state(Arc::new(build_document()));
-        let server = TestServer::new(app);
-
-        let response = server.get("/api/v1/openapi.json").await;
-
-        response.assert_status_ok();
-        let body: Value = response.json();
-        assert_eq!(body["openapi"], "3.2.0");
-        assert_eq!(body["info"]["title"], "Activities API");
     }
 }

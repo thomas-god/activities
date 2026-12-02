@@ -36,6 +36,7 @@ use tower_http::{
     cors::CorsLayer,
     services::{ServeDir, ServeFile},
 };
+use utoipa_swagger_ui::SwaggerUi;
 
 use crate::config::BaseConfig;
 use activities_core::{
@@ -269,15 +270,15 @@ where
                 api_key_auth_middleware,
             ));
 
-        // The OpenAPI document is public: it must stay outside the API-key
+        // Swagger UI and the OpenAPI document are public: they must stay outside the API-key
         // middleware.
-        let openapi_router: Router = Router::new()
-            .route("/api/v1/openapi.json", get(public::openapi::openapi_json))
-            .with_state(Arc::new(openapi_document));
+        let docs_router: Router = SwaggerUi::new("/api/v1/docs")
+            .url("/api/v1/openapi.json", openapi_document)
+            .into();
 
         Router::new()
             .merge(authenticated_public_router)
-            .merge(openapi_router)
+            .merge(docs_router)
             .layer(middleware::from_fn(public::api_v1_no_store))
             .layer(middleware::from_fn(public::api_v1_error_envelope))
     } else {
@@ -698,12 +699,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn swagger_ui_is_public_on_the_full_router() {
+        let server = full_app(user_service(false, None), MockActivityService::new()).await;
+
+        let response = server.get("/api/v1/docs/").await;
+
+        response.assert_status_ok();
+        assert!(
+            response.headers()[CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with("text/html")
+        );
+    }
+
+    #[tokio::test]
+    async fn swagger_ui_serves_embedded_assets() {
+        let server = full_app(user_service(false, None), MockActivityService::new()).await;
+
+        let response = server.get("/api/v1/docs/swagger-ui.css").await;
+
+        response.assert_status_ok();
+        assert!(
+            response.headers()[CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with("text/css")
+        );
+    }
+
+    #[tokio::test]
     async fn public_api_is_disabled_when_api_keys_are_disabled() {
         let server =
             full_app_with_api_keys(user_service(false, None), MockActivityService::new(), false)
                 .await;
 
-        for path in ["/api/v1/activities", "/api/v1/openapi.json"] {
+        for path in [
+            "/api/v1/activities",
+            "/api/v1/openapi.json",
+            "/api/v1/docs/",
+        ] {
             let response = server
                 .get(path)
                 .add_header("authorization", "ApiKey-v1 test-token")
