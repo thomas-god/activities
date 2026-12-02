@@ -4,6 +4,7 @@
 	import z from 'zod';
 	import { isSome, none, some, type Option } from '#lib/Options.js';
 	import { getAuthInfo } from '#lib/contexts/auth.js';
+	import ApiKeysSection from './ApiKeysSection.svelte';
 	import {
 		changePassword,
 		fetchUserInfo,
@@ -435,6 +436,7 @@
 					<p class="text-info">{sessionsInfo}</p>
 				{/if}
 			</fieldset>
+			<ApiKeysSection />
 		</fieldset>
 	</div>
 {/if}
