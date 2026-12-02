@@ -26,15 +26,6 @@ use activities_core::domain::activity::{
     ports::{GetAllActivitiesError, GetRawActivityError, GetRawActivityRequest, RawActivity},
 };
 
-#[utoipa::path(
-    get,
-    path = "/activities/export",
-    responses(
-        (status = 200, description = "ZIP archive of all raw activity files"),
-        (status = 401, body = crate::http::public::error::ApiErrorResponse)
-    ),
-    security(("api_key" = []))
-)]
 #[tracing::instrument(skip_all, err)]
 pub async fn get_all_raw_activities<
     AS: IActivityService,
@@ -107,9 +98,11 @@ fn zip_activities(activities: Vec<RawActivity>) -> Result<Vec<u8>, ZipError> {
     Ok(zip.finish()?.into_inner())
 }
 
+/// Download the original raw file(s) for an activity.
 #[utoipa::path(
     get,
     path = "/activities/{activity_id}/raw",
+    tags = ["Activities"],
     params(("activity_id" = String, Path, description = "Activity identifier")),
     responses(
         (status = 200, description = "Original raw activity file"),

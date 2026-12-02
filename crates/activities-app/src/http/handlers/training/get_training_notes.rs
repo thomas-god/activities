@@ -70,9 +70,11 @@ impl ApiErrorStatus for GetTrainingNoteError {
     }
 }
 
+/// List training notes, optionally filtered by date range.
 #[utoipa::path(
     get,
     path = "/training/notes",
+    tags = ["Training Notes"],
     params(TrainingNotesQuery),
     responses(
         (status = 200, body = [TrainingNoteResponse]),
@@ -117,6 +119,7 @@ pub async fn get_training_notes<
 #[utoipa::path(
     get,
     path = "/training/periods/{period_id}/notes",
+    tags = ["Training Periods"],
     params(("period_id" = String, Path, description = "Training period identifier")),
     responses(
         (status = 200, body = [TrainingNoteResponse]),

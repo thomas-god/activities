@@ -29,9 +29,11 @@ impl ApiErrorStatus for DeleteActivityError {
     }
 }
 
+/// Delete an activity.
 #[utoipa::path(
     delete,
     path = "/activities/{activity_id}",
+    tags = ["Activities"],
     params(("activity_id" = String, Path, description = "Activity identifier")),
     responses(
         (status = 200, description = "Activity deleted"),

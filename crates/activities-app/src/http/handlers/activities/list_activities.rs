@@ -42,9 +42,11 @@ impl From<Filters> for ListActivitiesFilters {
     }
 }
 
+/// List activities, most recent first, with optional limit and date range.
 #[utoipa::path(
     get,
     path = "/activities",
+    tags = ["Activities"],
     params(Filters),
     responses(
         (status = 200, body = [PublicActivity]),

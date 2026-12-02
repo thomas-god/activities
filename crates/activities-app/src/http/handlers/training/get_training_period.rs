@@ -44,9 +44,11 @@ pub struct ResponseBody {
     activities: Vec<PublicActivity>,
 }
 
+/// Get a training period with its activities.
 #[utoipa::path(
     get,
     path = "/training/periods/{period_id}",
+    tags = ["Training Periods"],
     params(("period_id" = String, Path, description = "Training period identifier")),
     responses(
         (status = 200, body = ResponseBody),

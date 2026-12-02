@@ -1,5 +1,6 @@
 use crate::http::error_status::ApiErrorStatus;
 use axum::{Extension, Json, extract::State, http::StatusCode};
+use chrono::{DateTime, FixedOffset};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -9,19 +10,46 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 use activities_core::domain::{
-    activity::ports::CreateActivityError, preferences::ports::IPreferencesService,
+    activity::{models::Sport, ports::CreateActivityError},
+    preferences::ports::IPreferencesService,
     training::ports::ITrainingService,
 };
+
+/// Body of the `POST /activities/standalone` request.
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct CreateStandaloneActivityBody {
+    start_time: DateTime<FixedOffset>,
+    duration: f64,
+    sport: Sport,
+    distance: Option<f64>,
+    elevation: Option<f64>,
+    calories: Option<f64>,
+}
+
+impl From<CreateStandaloneActivityBody> for StandaloneActivity {
+    fn from(body: CreateStandaloneActivityBody) -> Self {
+        Self::new(
+            body.start_time,
+            body.duration,
+            body.sport,
+            body.distance,
+            body.elevation,
+            body.calories,
+        )
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct CreateStandaloneActivityResponse {
     id: String,
 }
 
+/// Create an activity manually without an imported file.
 #[utoipa::path(
     post,
     path = "/activities/standalone",
-    request_body = serde_json::Value,
+    tags = ["Activities"],
+    request_body = CreateStandaloneActivityBody,
     responses(
         (status = 201, body = CreateStandaloneActivityResponse),
         (status = 401, body = crate::http::public::error::ApiErrorResponse),
@@ -38,8 +66,9 @@ pub async fn create_standalone_activity<
 >(
     Extension(user): Extension<AuthenticatedUser>,
     State(state): State<AppState<AS, PF, TMS, PS>>,
-    Json(activity): Json<StandaloneActivity>,
+    Json(body): Json<CreateStandaloneActivityBody>,
 ) -> Result<impl axum::response::IntoResponse, StatusCode> {
+    let activity: StandaloneActivity = body.into();
     let parsed_content: ParsedFileContent = activity
         .try_into()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;

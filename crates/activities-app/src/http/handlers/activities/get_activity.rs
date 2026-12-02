@@ -30,9 +30,11 @@ pub struct GetActivityQuery {
     pub period_id: Option<String>,
 }
 
+/// Get a single activity, including its timeseries and duration curves.
 #[utoipa::path(
     get,
     path = "/activities/{activity_id}",
+    tags = ["Activities"],
     params(
         ("activity_id" = String, Path, description = "Activity identifier"),
         GetActivityQuery

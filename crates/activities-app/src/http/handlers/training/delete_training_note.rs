@@ -25,9 +25,11 @@ impl ApiErrorStatus for DeleteTrainingNoteError {
     }
 }
 
+/// Delete a training note.
 #[utoipa::path(
     delete,
     path = "/training/notes/{note_id}",
+    tags = ["Training Notes"],
     params(("note_id" = String, Path, description = "Training note identifier")),
     responses(
         (status = 204, description = "Training note deleted"),

@@ -499,6 +499,7 @@ impl fmt::Display for ActivityRpeRange {
 
 /// Workout type categorizes the nature of a training session.
 #[derive(Clone, Debug, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum WorkoutType {
     Easy,
     Tempo,
@@ -549,6 +550,7 @@ impl fmt::Display for WorkoutType {
 
 /// Bonk status indicates whether the athlete experienced a bonk (energy depletion) during the activity.
 #[derive(Clone, Debug, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum BonkStatus {
     /// No bonk occurred
     None,
@@ -678,6 +680,7 @@ impl ActivityDuration {
 }
 
 #[derive(Clone, Debug, Copy, PartialEq, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum Sport {
     Running,
     TrailRunning,
@@ -937,6 +940,7 @@ impl Sport {
 }
 
 #[derive(Clone, Debug, Copy, PartialEq, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum SportCategory {
     Running,
     Cycling,
@@ -1073,6 +1077,7 @@ impl FromStr for Unit {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum ActivityMetric {
     // From activity's raw stats
     Duration,

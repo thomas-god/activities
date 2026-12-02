@@ -45,7 +45,7 @@ use crate::{
 use activities_auth::infra::http::AuthenticatedUser;
 
 /// Request body for computing training metric values
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct ComputeMetricValuesRequest {
     source: APITrainingMetricSource,
     window: Option<APITimeseriesWindow>,
@@ -72,12 +72,14 @@ impl ApiErrorStatus for ComputeTrainingMetricValuesError {
     }
 }
 
+/// Compute values for an ad-hoc training metric definition.
 #[utoipa::path(
     post,
     path = "/training/metrics/values",
-    request_body = serde_json::Value,
+    tags = ["Training Metrics"],
+    request_body = ComputeMetricValuesRequest,
     responses(
-        (status = 200, body = serde_json::Value),
+        (status = 200, body = TrainingMetricBody),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),
         (status = 401, body = crate::http::public::error::ApiErrorResponse)
     ),

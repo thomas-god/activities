@@ -31,7 +31,7 @@ use crate::{
     http::{handlers::training::utils::GranuleValues, shared::PatchField},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, utoipa::ToSchema)]
 pub enum APIActivityStatistic {
     Calories,
     Elevation,
@@ -52,7 +52,7 @@ impl From<APIActivityStatistic> for ActivityStatistic {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub enum APITimeseriesMetric {
     Speed,
     Pace,
@@ -77,7 +77,7 @@ impl From<APITimeseriesMetric> for TimeseriesMetric {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub enum APIActivityMetricSource {
     Statistic(APIActivityStatistic),
     Timeseries((APITimeseriesMetric, APITimeseriesAggregate)),
@@ -99,12 +99,12 @@ impl From<APIActivityMetricSource> for ActivityMetricSource {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Constructor, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Constructor, Deserialize, Default, utoipa::ToSchema)]
 pub struct APITrainingMetricSummary {
     pub average: Option<APITrainingMetricSummaryAverage>,
 }
 
-#[derive(Debug, Clone, PartialEq, Constructor, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Constructor, Deserialize, utoipa::ToSchema)]
 pub struct APITrainingMetricSummaryAverage {
     pub include_zeros: bool,
 }
@@ -137,7 +137,7 @@ impl From<&APITrainingMetricSummary> for TrainingMetricSummary {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Constructor, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Constructor, Deserialize, utoipa::ToSchema)]
 pub struct APITrainingMetricTarget {
     value: f64,
     unit: String,
@@ -160,7 +160,7 @@ impl TryFrom<APITrainingMetricTarget> for TrainingMetricTarget {
     }
 }
 
-#[derive(Debug, Clone, Constructor, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Constructor, PartialEq, Deserialize, utoipa::ToSchema)]
 pub struct APITimeseriesWindow {
     granularity: APITrainingMetricGranularity,
     aggregate: APITrainingMetricAggregate,
@@ -189,7 +189,7 @@ impl From<APITimeseriesWindow> for TrainingMetricWindow {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub enum APITimeseriesAggregate {
     Min,
     Max,
@@ -206,7 +206,7 @@ impl From<APITimeseriesAggregate> for TimeseriesAggregate {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub enum APITrainingMetricAggregate {
     Min,
     Max,
@@ -245,7 +245,7 @@ impl From<APITrainingMetricAggregate> for TrainingMetricAggregate {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub enum APITrainingMetricGranularity {
     Daily,
     Weekly,
@@ -279,7 +279,9 @@ impl Display for APITrainingMetricGranularity {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, Default, Constructor)]
+#[derive(
+    Debug, Clone, PartialEq, Deserialize, Serialize, Default, Constructor, utoipa::ToSchema,
+)]
 pub struct APITrainingMetricFilters {
     pub sports: Option<Vec<SportFilter>>,
     pub workout_types: Option<Vec<WorkoutType>>,
@@ -333,7 +335,7 @@ impl From<&TrainingMetricActivityFilters> for APITrainingMetricFilters {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, utoipa::ToSchema)]
 pub enum APITrainingMetricActivityGroupBy {
     Sport,
     SportCategory,
@@ -392,7 +394,8 @@ impl APITrainingMetricActivityGroupBy {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
+#[schema(value_type = Option<Vec<SportFilter>>)]
 pub struct APITrainingPeriodSports(Option<Vec<SportFilter>>);
 
 impl From<APITrainingPeriodSports> for TrainingPeriodSports {
@@ -401,7 +404,7 @@ impl From<APITrainingPeriodSports> for TrainingPeriodSports {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, utoipa::ToSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum APITrainingMetricScope {
     Global,
@@ -433,7 +436,7 @@ impl From<&TrainingMetricScope> for APITrainingMetricScope {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Constructor)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Constructor, utoipa::ToSchema)]
 pub struct APIActivitySource {
     pub metric: ActivityMetric,
     pub group_by: Option<APITrainingMetricActivityGroupBy>,
@@ -475,7 +478,7 @@ impl From<&ActivitySource> for APIActivitySource {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, utoipa::ToSchema)]
 #[serde(tag = "type", content = "metric", rename_all = "camelCase")]
 pub enum APITrainingMetricSource {
     Activity(APIActivitySource),
@@ -588,7 +591,7 @@ impl From<&Option<Vec<SportFilter>>> for SportsResponse {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct TrainingMetricBody {
     pub id: String,
     pub name: Option<String>,
@@ -597,7 +600,9 @@ pub struct TrainingMetricBody {
     pub unit: String,
     pub granularity: Option<String>,
     pub aggregate: Option<String>,
+    #[schema(value_type = Option<APITrainingMetricSummaryAverage>)]
     pub show_average: Option<TrainingMetricSummaryAverage>,
+    #[schema(value_type = Option<APITrainingMetricTarget>)]
     pub target: Option<TrainingMetricTarget>,
     pub values: HashMap<String, GranuleValues>,
     pub scope: APITrainingMetricScope,

@@ -33,9 +33,11 @@ pub struct UpdateHooperIndexBody {
     patch: APIHooperIndexPatch,
 }
 
+/// Save or update the Hooper index for a date.
 #[utoipa::path(
     patch,
     path = "/training/hooper-index/{date}",
+    tags = ["Feedback, Weight & Nutrition"],
     params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
     request_body = APIHooperIndexPatch,
     responses(

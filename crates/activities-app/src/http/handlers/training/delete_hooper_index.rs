@@ -19,9 +19,11 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
+/// Delete the Hooper index for a date.
 #[utoipa::path(
     delete,
     path = "/training/hooper-index/{date}",
+    tags = ["Feedback, Weight & Nutrition"],
     params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
     responses(
         (status = 204, description = "Feedback deleted"),

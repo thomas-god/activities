@@ -56,9 +56,11 @@ impl From<TrainingPeriod> for ResponseBodyItem {
     }
 }
 
+/// List training periods.
 #[utoipa::path(
     get,
     path = "/training/periods",
+    tags = ["Training Periods"],
     responses(
         (status = 200, body = [ResponseBodyItem]),
         (status = 401, body = crate::http::public::error::ApiErrorResponse)

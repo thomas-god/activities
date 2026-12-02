@@ -27,7 +27,7 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateTrainingMetricBody {
     name: String,
     source: APITrainingMetricSource,
@@ -70,10 +70,12 @@ impl ApiErrorStatus for CreateTrainingMetricError {
     }
 }
 
+/// Create a training metric.
 #[utoipa::path(
     post,
     path = "/training/metrics",
-    request_body = serde_json::Value,
+    tags = ["Training Metrics"],
+    request_body = CreateTrainingMetricBody,
     responses(
         (status = 201, description = "Training metric created"),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),

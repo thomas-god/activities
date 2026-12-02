@@ -115,6 +115,7 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "unicode_categories",
+ "utoipa",
  "uuid",
  "zip",
 ]

@@ -35,10 +35,33 @@ impl ApiErrorStatus for PatchActivityError {
     }
 }
 
+/// Bonk statuses accepted by the public patch API (lowercase snake case).
+#[derive(Debug, Clone, Copy, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+pub enum PatchBonkStatus {
+    None,
+    Bonked,
+}
+
+/// Workout types accepted by the public patch API (lowercase snake case).
+#[derive(Debug, Clone, Copy, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+pub enum PatchWorkoutType {
+    Easy,
+    Tempo,
+    Intervals,
+    LongRun,
+    Race,
+    CrossTraining,
+}
+
 /// Nutrition part of a patch request. Unlike the top-level fields, `details` is a
 /// plain `Option`: it is either provided (or `null`/absent => no details).
 #[derive(Debug, Clone, PartialEq, Deserialize, utoipa::ToSchema)]
 pub struct PatchNutrition {
+    #[schema(value_type = PatchBonkStatus)]
     bonk_status: String,
     details: Option<String>,
 }
@@ -58,7 +81,7 @@ pub struct PatchActivityBody {
     #[schema(value_type = Option<u8>)]
     rpe: PatchField<u8>,
     #[serde(default)]
-    #[schema(value_type = Option<String>)]
+    #[schema(value_type = Option<PatchWorkoutType>)]
     workout_type: PatchField<String>,
     #[serde(default)]
     #[schema(value_type = Option<PatchNutrition>)]
@@ -115,10 +138,9 @@ impl TryFrom<PatchActivityBody> for ActivityPatch {
     }
 }
 
-/// Handler for PATCH /app/api/activity/{activity_id}
+/// Edit an activity's mutable fields.
 ///
-/// Updates an activity's mutable optional fields using the same double `Option` semantics
-/// as the domain `ActivityPatch`:
+/// Updates an activity's mutable optional fields using the following semantics:
 /// - omitted field   => left untouched
 /// - `null`          => cleared/set to None
 /// - a value         => set
@@ -148,6 +170,7 @@ impl TryFrom<PatchActivityBody> for ActivityPatch {
 #[utoipa::path(
     patch,
     path = "/activities/{activity_id}",
+    tags = ["Activities"],
     params(("activity_id" = String, Path, description = "Activity identifier")),
     request_body = PatchActivityBody,
     responses(

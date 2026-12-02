@@ -22,7 +22,7 @@ use activities_core::{
     infra::parser::ParseFile,
 };
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateTrainingNoteBody {
     title: Option<String>,
     content: String,
@@ -54,10 +54,12 @@ impl ApiErrorStatus for CreateTrainingNoteError {
     }
 }
 
+/// Create a training note.
 #[utoipa::path(
     post,
     path = "/training/notes",
-    request_body = serde_json::Value,
+    tags = ["Training Notes"],
+    request_body = CreateTrainingNoteBody,
     responses(
         (status = 201, body = CreateTrainingNoteResponse),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),

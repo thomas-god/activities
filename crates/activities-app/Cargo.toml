@@ -6,7 +6,7 @@ default-run = "activities-app"
 
 [dependencies]
 activities-auth.workspace = true
-activities-core.workspace = true
+activities-core = { workspace = true, features = ["openapi"] }
 anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true

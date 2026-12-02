@@ -21,9 +21,11 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
+/// Delete weight and nutrition values for a date.
 #[utoipa::path(
     delete,
     path = "/training/weight-and-nutrition/{date}",
+    tags = ["Feedback, Weight & Nutrition"],
     params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
     responses(
         (status = 204, description = "Weight and nutrition entry deleted"),

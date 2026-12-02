@@ -30,7 +30,7 @@ struct ErrorResponse {
     error: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct UpdateTrainingPeriodBody {
     name: Option<String>,
     note: Option<String>,
@@ -38,11 +38,13 @@ pub struct UpdateTrainingPeriodBody {
     end: Option<NaiveDate>,
 }
 
+/// Update a training period.
 #[utoipa::path(
     patch,
     path = "/training/periods/{period_id}",
+    tags = ["Training Periods"],
     params(("period_id" = String, Path, description = "Training period identifier")),
-    request_body = serde_json::Value,
+    request_body = UpdateTrainingPeriodBody,
     responses(
         (status = 200, description = "Training period updated"),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),

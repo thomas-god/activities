@@ -32,6 +32,23 @@ impl Modify for SecurityAddon {
         description = "API-key-authenticated public API."
     ),
     servers((url = "/api/v1", description = "Public API")),
+    tags(
+        (name = "Activities", description = "Import, browse, and edit activities."),
+        (
+            name = "Training Metrics",
+            description = "Define metrics and retrieve their computed values."
+        ),
+        (
+            name = "Training Periods",
+            description = "Organize training into periods and read their metrics and notes."
+        ),
+        (name = "Training Notes", description = "Create and manage free-form training notes."),
+        (
+            name = "Feedback, Weight & Nutrition",
+            description = "Record subjective feedback, weight, and nutrition."
+        ),
+        (name = "Search", description = "Search across activities and training notes.")
+    ),
     modifiers(&SecurityAddon)
 )]
 pub struct ApiDoc;
@@ -90,7 +107,6 @@ mod tests {
         assert!(document["paths"]["/activities/standalone"]["post"].is_object());
         assert!(document["paths"]["/activities/{activity_id}"]["get"].is_object());
         assert!(document["paths"]["/activities/{activity_id}"]["patch"].is_object());
-        assert!(document["paths"]["/activities/export"]["get"].is_object());
         assert!(document["paths"]["/activities/{activity_id}/raw"]["get"].is_object());
         assert!(document["paths"]["/activities/{activity_id}"]["delete"].is_object());
 
@@ -136,8 +152,6 @@ mod tests {
             ("/activities", "get"),
             ("/activities", "post"),
             ("/activities/standalone", "post"),
-            ("/activities/default-metrics", "get"),
-            ("/activities/export", "get"),
             ("/activities/{activity_id}", "get"),
             ("/activities/{activity_id}", "patch"),
             ("/activities/{activity_id}", "delete"),
@@ -145,8 +159,6 @@ mod tests {
             ("/training/metrics", "get"),
             ("/training/metrics", "post"),
             ("/training/metrics/templates", "get"),
-            ("/training/metrics/ordering", "get"),
-            ("/training/metrics/ordering", "post"),
             ("/training/metrics/values", "query"),
             ("/training/metrics/{metric_id}", "patch"),
             ("/training/metrics/{metric_id}", "delete"),
@@ -160,7 +172,6 @@ mod tests {
             ("/training/weight-and-nutrition/history", "post"),
             ("/training/periods", "get"),
             ("/training/periods", "post"),
-            ("/training/periods/active", "get"),
             ("/training/periods/{period_id}", "get"),
             ("/training/periods/{period_id}", "patch"),
             ("/training/periods/{period_id}", "delete"),
@@ -178,6 +189,159 @@ mod tests {
                 document["paths"][path][method].is_object(),
                 "{method} {path} is missing from the OpenAPI document"
             );
+        }
+    }
+
+    #[test]
+    fn domain_enums_are_represented_as_enums() {
+        let document = document();
+
+        let sport = &document["components"]["schemas"]["Sport"]["enum"];
+        assert!(sport.as_array().unwrap().iter().any(|v| v == "Running"));
+        assert!(sport.as_array().unwrap().iter().any(|v| v == "Cycling"));
+
+        let activity_metric = &document["components"]["schemas"]["ActivityMetric"]["enum"];
+        assert!(
+            activity_metric
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == "AvgPower")
+        );
+
+        let workout_type = &document["components"]["schemas"]["WorkoutType"]["enum"];
+        assert!(
+            workout_type
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == "LongRun")
+        );
+
+        let sport_filter = &document["components"]["schemas"]["SportFilter"];
+        assert_eq!(
+            sport_filter["oneOf"][0]["properties"]["Sport"]["$ref"],
+            "#/components/schemas/Sport"
+        );
+        assert_eq!(
+            sport_filter["oneOf"][1]["properties"]["SportCategory"]["$ref"],
+            "#/components/schemas/SportCategory"
+        );
+
+        // Patch request enums use the lowercase snake case values accepted by the API.
+        assert_eq!(
+            document["components"]["schemas"]["PatchWorkoutType"]["enum"],
+            serde_json::json!([
+                "easy",
+                "tempo",
+                "intervals",
+                "long_run",
+                "race",
+                "cross_training"
+            ])
+        );
+        assert_eq!(
+            document["components"]["schemas"]["PatchBonkStatus"]["enum"],
+            serde_json::json!(["none", "bonked"])
+        );
+        assert_eq!(
+            document["components"]["schemas"]["PatchNutrition"]["properties"]["bonk_status"]["$ref"],
+            "#/components/schemas/PatchBonkStatus"
+        );
+        assert_eq!(
+            document["components"]["schemas"]["PatchActivityBody"]["properties"]["workout_type"]["oneOf"]
+                [0]["$ref"],
+            "#/components/schemas/PatchWorkoutType"
+        );
+    }
+
+    #[test]
+    fn response_bodies_reference_typed_schemas() {
+        let document = document();
+
+        assert_eq!(
+            document["paths"]["/training/metrics"]["get"]["responses"]["200"]["content"]["application/json"]
+                ["schema"]["items"]["$ref"],
+            "#/components/schemas/TrainingMetricBody"
+        );
+        assert_eq!(
+            document["paths"]["/training/periods/{period_id}/metrics"]["get"]["responses"]["200"]["content"]
+                ["application/json"]["schema"]["items"]["$ref"],
+            "#/components/schemas/TrainingMetricBody"
+        );
+        assert_eq!(
+            document["paths"]["/training/metrics/values"]["query"]["responses"]["200"]["content"]["application/json"]
+                ["schema"]["$ref"],
+            "#/components/schemas/TrainingMetricBody"
+        );
+        assert_eq!(
+            document["paths"]["/training/metrics/templates"]["get"]["responses"]["200"]["content"]
+                ["application/json"]["schema"]["items"]["$ref"],
+            "#/components/schemas/TrainingMetricTemplateBody"
+        );
+    }
+
+    #[test]
+    fn every_operation_is_grouped_by_a_declared_tag() {
+        let document = document();
+
+        let declared_tags: Vec<&str> = document["tags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tag| tag["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            declared_tags,
+            [
+                "Activities",
+                "Training Metrics",
+                "Training Periods",
+                "Training Notes",
+                "Feedback, Weight & Nutrition",
+                "Search",
+            ]
+        );
+
+        for (path, item) in document["paths"].as_object().unwrap() {
+            for (method, operation) in item.as_object().unwrap() {
+                let tags = operation["tags"].as_array().unwrap_or_else(|| {
+                    panic!("{method} {path} has no OpenAPI tags");
+                });
+
+                assert_eq!(
+                    tags.len(),
+                    1,
+                    "{method} {path} should belong to exactly one category"
+                );
+
+                let tag = tags[0].as_str().unwrap();
+                assert!(
+                    declared_tags.contains(&tag),
+                    "{method} {path} uses undeclared tag {tag:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_operation_has_a_summary() {
+        let document = document();
+
+        for (path, item) in document["paths"].as_object().unwrap() {
+            for (method, operation) in item.as_object().unwrap() {
+                let summary = operation["summary"].as_str().unwrap_or_default();
+
+                assert!(
+                    !summary.is_empty(),
+                    "{method} {path} is missing an OpenAPI summary/description"
+                );
+                assert!(
+                    summary.len() <= 120,
+                    "{method} {path} summary is too long ({} chars): {summary}",
+                    summary.len()
+                );
+            }
         }
     }
 }

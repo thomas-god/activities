@@ -39,9 +39,11 @@ impl From<SearchResult> for SearchResultResponse {
     }
 }
 
+/// Search activities and training notes by text pattern.
 #[utoipa::path(
     get,
     path = "/search",
+    tags = ["Search"],
     params(SearchQuery),
     responses((status = 200, body = [SearchResultResponse])),
     security(("api_key" = []))

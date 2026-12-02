@@ -25,18 +25,20 @@ struct ErrorResponse {
     error: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CopyTrainingMetricBody {
     target_period: String,
     new_name: Option<String>,
 }
 
+/// Copy a training metric to another training period.
 #[utoipa::path(
     post,
     path = "/training/metrics/{metric_id}/copy",
+    tags = ["Training Metrics"],
     params(("metric_id" = String, Path, description = "Training metric identifier")),
-    request_body = serde_json::Value,
+    request_body = CopyTrainingMetricBody,
     responses(
         (status = 201, description = "Training metric copied"),
         (status = 401, body = crate::http::public::error::ApiErrorResponse),

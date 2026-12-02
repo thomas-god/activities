@@ -27,6 +27,26 @@ pub struct StandaloneActivity {
     calories: Option<f64>,
 }
 
+impl StandaloneActivity {
+    pub fn new(
+        start_time: DateTime<FixedOffset>,
+        duration: f64,
+        sport: Sport,
+        distance: Option<f64>,
+        elevation: Option<f64>,
+        calories: Option<f64>,
+    ) -> Self {
+        Self {
+            start_time,
+            duration,
+            sport,
+            distance,
+            elevation,
+            calories,
+        }
+    }
+}
+
 impl TryFrom<StandaloneActivity> for ParsedFileContent {
     type Error = ParseBytesError;
 

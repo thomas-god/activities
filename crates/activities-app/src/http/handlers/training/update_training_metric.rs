@@ -35,7 +35,7 @@ use activities_core::{
     infra::parser::ParseFile,
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct UpdateTrainingMetricBody {
     name: String,
     source: APITrainingMetricSource,
@@ -46,11 +46,13 @@ pub struct UpdateTrainingMetricBody {
     target: Option<APITrainingMetricTarget>,
 }
 
+/// Update a training metric definition.
 #[utoipa::path(
     patch,
     path = "/training/metrics/{metric_id}",
+    tags = ["Training Metrics"],
     params(("metric_id" = String, Path, description = "Training metric identifier")),
-    request_body = serde_json::Value,
+    request_body = UpdateTrainingMetricBody,
     responses(
         (status = 201, description = "Training metric updated"),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),

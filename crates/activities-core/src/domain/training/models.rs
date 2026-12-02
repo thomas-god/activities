@@ -46,6 +46,7 @@ impl Default for TrainingMetricId {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Display)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum SportFilter {
     Sport(Sport),
     SportCategory(SportCategory),
@@ -1287,6 +1288,7 @@ impl HooperIndex {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum HooperIndexSource {
     All,
     Fatigue,
@@ -1491,6 +1493,7 @@ impl WeightAndNutrition {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum WeightAndNutritionSource {
     TotalWeight,
     BodyComposition,
@@ -1945,6 +1948,7 @@ impl BestDurationCurve {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Display, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub enum DurationCurveSource {
     Running,
     Cycling,

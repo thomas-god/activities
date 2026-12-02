@@ -33,19 +33,6 @@ pub struct GetTrainingMetricsOrderingResponse {
 /// # Example
 /// GET /app/api/training/metrics/ordering?type=global
 /// GET /app/api/training/metrics/ordering?type=trainingPeriod&trainingPeriodId=5e410a51-9274-4a1d-bdaa-db69a1c4874b
-#[utoipa::path(
-    get,
-    path = "/training/metrics/ordering",
-    params(
-        ("type" = String, Query, description = "global or trainingPeriod"),
-        ("trainingPeriodId" = Option<String>, Query, description = "Required when type is trainingPeriod")
-    ),
-    responses(
-        (status = 200, body = GetTrainingMetricsOrderingResponse),
-        (status = 401, body = crate::http::public::error::ApiErrorResponse)
-    ),
-    security(("api_key" = []))
-)]
 #[tracing::instrument(skip_all, err(Debug))]
 pub async fn get_training_metrics_ordering<
     AS: IActivityService,

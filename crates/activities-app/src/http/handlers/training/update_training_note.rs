@@ -19,7 +19,7 @@ use activities_core::{
     infra::parser::ParseFile,
 };
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateTrainingNoteBody {
     title: Option<String>,
     content: String,
@@ -32,11 +32,13 @@ impl ApiErrorStatus for UpdateTrainingNoteError {
     }
 }
 
+/// Update a training note.
 #[utoipa::path(
     patch,
     path = "/training/notes/{note_id}",
+    tags = ["Training Notes"],
     params(("note_id" = String, Path, description = "Training note identifier")),
-    request_body = serde_json::Value,
+    request_body = UpdateTrainingNoteBody,
     responses(
         (status = 204, description = "Training note updated"),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),

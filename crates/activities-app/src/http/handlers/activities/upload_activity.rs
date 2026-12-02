@@ -1,5 +1,5 @@
 use crate::http::error_status::ApiErrorStatus;
-use std::io::Read;
+use std::{collections::HashMap, io::Read};
 
 use anyhow::anyhow;
 use axum::{
@@ -44,6 +44,25 @@ enum RejectionReason {
     Unknown,
 }
 
+/// A single binary file part of a multipart request.
+#[derive(utoipa::ToSchema)]
+#[schema(
+    as = UploadedFile,
+    value_type = String,
+    format = Binary,
+    content_media_type = "application/octet-stream"
+)]
+#[allow(dead_code)]
+struct UploadedFile(Vec<u8>);
+
+/// Multipart body of `POST /activities`.
+///
+/// Every part is keyed by the uploaded file name (the sender uses the original
+/// file name as the form field name) and contains the raw `.fit`/`.tcx` file.
+#[derive(utoipa::ToSchema)]
+#[allow(dead_code)]
+struct UploadActivitiesBody(HashMap<String, UploadedFile>);
+
 impl From<CreateActivityError> for RejectionReason {
     fn from(value: CreateActivityError) -> Self {
         match value {
@@ -53,10 +72,12 @@ impl From<CreateActivityError> for RejectionReason {
     }
 }
 
+/// Upload one or more activity files.
 #[utoipa::path(
     post,
     path = "/activities",
-    request_body(content = serde_json::Value, content_type = "multipart/form-data"),
+    tags = ["Activities"],
+    request_body(content = UploadActivitiesBody, content_type = "multipart/form-data"),
     responses(
         (status = 200, body = UploadActivitiesResponse),
         (status = 401, body = crate::http::public::error::ApiErrorResponse),

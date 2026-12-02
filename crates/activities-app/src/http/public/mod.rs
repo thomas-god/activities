@@ -56,12 +56,6 @@ where
             crate::http::handlers::activities::create_standalone_activity::create_standalone_activity
         ))
         .routes(routes!(
-            crate::http::handlers::activities::get_default_activity_metrics::get_default_activity_metrics
-        ))
-        .routes(routes!(
-            crate::http::handlers::activities::get_raw::get_all_raw_activities
-        ))
-        .routes(routes!(
             crate::http::handlers::activities::get_activity::get_activity,
             crate::http::handlers::activities::patch_activity::patch_activity,
             crate::http::handlers::activities::delete_activity::delete_activity
@@ -76,10 +70,6 @@ where
         ))
         .routes(routes!(
             crate::http::handlers::training::get_training_metric_templates::get_training_metric_templates
-        ))
-        .routes(routes!(
-            crate::http::handlers::training::get_training_metrics_ordering::get_training_metrics_ordering,
-            crate::http::handlers::training::set_training_metrics_ordering::set_training_metrics_ordering
         ))
         .routes(routes!(
             crate::http::handlers::training::update_training_metric::update_training_metric,
@@ -106,9 +96,6 @@ where
         .routes(routes!(
             crate::http::handlers::training::get_training_periods::get_training_periods,
             crate::http::handlers::training::create_training_period::create_training_period
-        ))
-        .routes(routes!(
-            crate::http::handlers::training::get_active_training_periods::get_active_training_periods
         ))
         .routes(routes!(
             crate::http::handlers::training::get_training_period::get_training_period,
@@ -369,18 +356,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn static_activity_routes_take_precedence_over_the_id_route() {
-        let server = app(MockActivityService::new(), APIPermission::Read);
-        let response = server
-            .get("/api/v1/activities/default-metrics")
-            .add_header("authorization", "ApiKey-v1 test-token")
-            .await;
-
-        response.assert_status_ok();
-        assert!(response.json::<serde_json::Value>().is_array());
-    }
-
-    #[tokio::test]
     async fn list_training_periods_is_available_with_a_read_key() {
         let mut training_service = MockTrainingService::new();
         training_service
@@ -398,24 +373,6 @@ mod tests {
         response.assert_status_ok();
         response.assert_json(&json!([]));
         assert_eq!(response.headers()["content-type"], "application/json");
-    }
-
-    #[tokio::test]
-    async fn active_training_periods_take_precedence_over_the_id_route() {
-        let mut training_service = MockTrainingService::new();
-        training_service
-            .expect_get_active_training_periods()
-            .times(1)
-            .returning(|_, _| vec![]);
-
-        let server = app_with_training(training_service, APIPermission::Read);
-        let response = server
-            .get("/api/v1/training/periods/active?ref_date=2024-01-01")
-            .add_header("authorization", "ApiKey-v1 test-token")
-            .await;
-
-        response.assert_status_ok();
-        response.assert_json(&json!([]));
     }
 
     #[tokio::test]

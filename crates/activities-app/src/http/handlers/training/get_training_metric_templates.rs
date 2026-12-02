@@ -24,7 +24,10 @@ use crate::{
             ports::ITrainingService,
         },
     },
-    http::{AppState, handlers::training::types::APITrainingMetricSource},
+    http::{
+        AppState,
+        handlers::training::types::{APITrainingMetricAggregate, APITrainingMetricSource},
+    },
     parser::ParseFile,
 };
 use activities_auth::{domain::IUserService, infra::http::AuthenticatedUser};
@@ -32,7 +35,7 @@ use activities_auth::{domain::IUserService, infra::http::AuthenticatedUser};
 #[derive(Debug, Clone, Serialize)]
 pub struct ResponseBody(Vec<TrainingMetricTemplateBody>);
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, utoipa::ToSchema)]
 #[serde(tag = "type", content = "metric", rename_all = "camelCase")]
 pub enum TrainingMetricTemplateSource {
     Activity(ActivityMetric),
@@ -60,16 +63,17 @@ pub struct TrainingMetricTemplate {
     category: TrainingMetricTemplateCategory,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct TrainingMetricTemplateBody {
     display_name: String,
     source: TrainingMetricTemplateSource,
     unit: String,
+    #[schema(value_type = APITrainingMetricAggregate)]
     aggregate: TrainingMetricAggregate,
     category: TrainingMetricTemplateCategory,
 }
 
-#[derive(Debug, Clone, Serialize, Copy)]
+#[derive(Debug, Clone, Serialize, Copy, utoipa::ToSchema)]
 pub enum TrainingMetricTemplateCategory {
     Duration,
     Calories,
@@ -261,11 +265,13 @@ static TRAINING_METRIC_TEMPLATES: LazyLock<Vec<TrainingMetricTemplate>> = LazyLo
     templates
 });
 
+/// List the available training metric templates.
 #[utoipa::path(
     get,
     path = "/training/metrics/templates",
+    tags = ["Training Metrics"],
     responses(
-        (status = 200, body = serde_json::Value),
+        (status = 200, body = [TrainingMetricTemplateBody]),
         (status = 401, body = crate::http::public::error::ApiErrorResponse)
     ),
     security(("api_key" = []))

@@ -1,5 +1,5 @@
 use crate::http::error_status::ApiErrorStatus;
-use std::{io::Read, str::FromStr};
+use std::{collections::HashMap, io::Read, str::FromStr};
 
 use anyhow::anyhow;
 use axum::{
@@ -41,9 +41,11 @@ pub struct UpdateWeightAndNutritionBody {
     patch: APIWeightAndNutritionPatch,
 }
 
+/// Save or update weight and nutrition values for a date.
 #[utoipa::path(
     patch,
     path = "/training/weight-and-nutrition/{date}",
+    tags = ["Feedback, Weight & Nutrition"],
     params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
     request_body = APIWeightAndNutritionPatch,
     responses(
@@ -98,10 +100,30 @@ struct BulkWeightAndNutritionResponse {
     unprocessable_files: Vec<(String, RejectionReason)>,
 }
 
+/// A single binary CSV file part of a multipart weight and nutrition import.
+#[derive(utoipa::ToSchema)]
+#[schema(
+    as = WeightAndNutritionHistoryFile,
+    value_type = String,
+    format = Binary,
+    content_media_type = "text/csv"
+)]
+#[allow(dead_code)]
+struct WeightAndNutritionHistoryFile(Vec<u8>);
+
+/// Multipart body of `POST /training/weight-and-nutrition/history`.
+///
+/// Every part is keyed by the uploaded CSV file name and contains the raw file.
+#[derive(utoipa::ToSchema)]
+#[allow(dead_code)]
+struct UploadWeightAndNutritionHistoryBody(HashMap<String, WeightAndNutritionHistoryFile>);
+
+/// Import weight and nutrition history from CSV files.
 #[utoipa::path(
     post,
     path = "/training/weight-and-nutrition/history",
-    request_body(content = serde_json::Value, content_type = "multipart/form-data"),
+    tags = ["Feedback, Weight & Nutrition"],
+    request_body(content = UploadWeightAndNutritionHistoryBody, content_type = "multipart/form-data"),
     responses(
         (status = 201, description = "Weight and nutrition history imported"),
         (status = 401, body = crate::http::public::error::ApiErrorResponse),

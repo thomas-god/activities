@@ -26,6 +26,7 @@ use activities_auth::infra::http::AuthenticatedUser;
 #[utoipa::path(
     get,
     path = "/training/hooper-index/{date}",
+    tags = ["Feedback, Weight & Nutrition"],
     params(("date" = String, Path, description = "Date (YYYY-MM-DD)")),
     responses(
         (status = 200, body = APIHooperIndex),

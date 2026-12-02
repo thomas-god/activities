@@ -137,9 +137,11 @@ fn to_response_body_item(
     }
 }
 
+/// List training metrics with their computed values for a date range.
 #[utoipa::path(
     get,
     path = "/training/metrics",
+    tags = ["Training Metrics"],
     params(
         ("scope" = String, Query, description = "global or period"),
         ("period_id" = Option<String>, Query, description = "Required when scope is period"),
@@ -147,7 +149,7 @@ fn to_response_body_item(
         ("end" = Option<String>, Query, description = "Range end")
     ),
     responses(
-        (status = 200, body = serde_json::Value),
+        (status = 200, body = [TrainingMetricBody]),
         (status = 401, body = crate::http::public::error::ApiErrorResponse)
     ),
     security(("api_key" = []))
@@ -197,9 +199,10 @@ pub async fn get_training_metrics<
 #[utoipa::path(
     get,
     path = "/training/periods/{period_id}/metrics",
+    tags = ["Training Periods"],
     params(("period_id" = String, Path, description = "Training period identifier")),
     responses(
-        (status = 200, body = serde_json::Value),
+        (status = 200, body = [TrainingMetricBody]),
         (status = 401, body = crate::http::public::error::ApiErrorResponse),
         (status = 404, body = crate::http::public::error::ApiErrorResponse)
     ),

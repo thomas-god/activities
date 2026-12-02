@@ -28,9 +28,11 @@ impl ApiErrorStatus for DeleteTrainingMetricError {
     }
 }
 
+/// Delete a training metric.
 #[utoipa::path(
     delete,
     path = "/training/metrics/{metric_id}",
+    tags = ["Training Metrics"],
     params(("metric_id" = String, Path, description = "Training metric identifier")),
     responses(
         (status = 200, description = "Training metric deleted"),

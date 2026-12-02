@@ -18,9 +18,11 @@ use activities_core::{
 
 use super::get_training_notes::TrainingNoteResponse;
 
+/// Get a training note by ID.
 #[utoipa::path(
     get,
     path = "/training/notes/{note_id}",
+    tags = ["Training Notes"],
     params(("note_id" = String, Path, description = "Training note identifier")),
     responses(
         (status = 200, body = TrainingNoteResponse),

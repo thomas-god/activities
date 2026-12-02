@@ -24,7 +24,7 @@ use crate::{
 };
 use activities_auth::infra::http::AuthenticatedUser;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateTrainingPeriodBody {
     start: NaiveDate,
     end: Option<NaiveDate>,
@@ -55,10 +55,12 @@ impl ApiErrorStatus for CreateTrainingPeriodError {
     }
 }
 
+/// Create a training period.
 #[utoipa::path(
     post,
     path = "/training/periods",
-    request_body = serde_json::Value,
+    tags = ["Training Periods"],
+    request_body = CreateTrainingPeriodBody,
     responses(
         (status = 201, body = CreateTrainingPeriodResponse),
         (status = 400, body = crate::http::public::error::ApiErrorResponse),

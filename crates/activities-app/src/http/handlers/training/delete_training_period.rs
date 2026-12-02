@@ -26,9 +26,11 @@ struct ErrorResponse {
     error: String,
 }
 
+/// Delete a training period.
 #[utoipa::path(
     delete,
     path = "/training/periods/{period_id}",
+    tags = ["Training Periods"],
     params(("period_id" = String, Path, description = "Training period identifier")),
     responses(
         (status = 204, description = "Training period deleted"),
